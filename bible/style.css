@@ -1960,3 +1960,434 @@ body.tts-active .range-repeat-badge {
     font-size: 0.8rem;
   }
 }
+
+/* ── 통독계획 버튼 & 오늘의 통독 위젯 확장 ───────────────────── */
+.btn-plan-action {
+  border-color: var(--accent-green) !important;
+  color: var(--accent-green) !important;
+  font-weight: 700 !important;
+}
+
+.widget-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.widget-plan-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background-color: var(--accent-green);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.widget-date-text {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.widget-header-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.btn-widget-mini {
+  padding: 3px 7px;
+  border: 1px solid var(--border-color);
+  border-radius: 5px;
+  background-color: var(--bg-color);
+  color: var(--text-primary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-widget-mini:active {
+  opacity: 0.75;
+}
+
+.widget-passage-link.current {
+  border-color: var(--accent-green);
+  box-shadow: 0 0 0 1px var(--accent-green);
+  font-weight: 700;
+}
+
+/* ── 통독 계획 선택 & 시작일 바 ─────────────────────────────── */
+.plan-start-date-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background-color: var(--bg-color);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  flex-wrap: wrap;
+}
+
+.plan-start-date-bar label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.plan-date-input {
+  flex: 1;
+  min-width: 130px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background-color: var(--card-bg);
+  color: var(--text-primary);
+  font-size: 0.84rem;
+}
+
+.btn-open-custom-builder {
+  padding: 7px 12px;
+  background-color: var(--accent-green);
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.plan-section-divider {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  padding: 4px 2px 0;
+}
+
+.plan-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+
+.plan-card-create {
+  border-style: dashed;
+  border-color: var(--accent-green);
+}
+
+.btn-delete-custom-plan {
+  padding: 7px 10px;
+  background: none;
+  border: 1px solid #dc3545;
+  color: #dc3545;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ── 진행 중인 계획 상단 도구 & 일차 리스트 ─────────────────── */
+.active-plan-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.active-plan-title {
+  margin: 0 0 4px 0;
+  font-size: 0.98rem;
+  color: var(--text-primary);
+}
+
+.active-plan-desc {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.active-plan-tools {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+.btn-plan-tool {
+  padding: 5px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background-color: var(--bg-color);
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-plan-tool:active {
+  opacity: 0.75;
+}
+
+.active-plan-days-list {
+  flex: 1;
+  overflow-y: auto;
+  padding-bottom: 20px;
+}
+
+.plan-day-date {
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-left: 4px;
+}
+
+.plan-day-row.is-today .plan-day-date {
+  color: var(--accent-green);
+  font-weight: 700;
+}
+
+/* ── 직접 만들기(커스텀 플랜 빌더) ──────────────────────────── */
+.custom-plan-builder {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  gap: 10px;
+}
+
+.custom-builder-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.custom-builder-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.custom-builder-scroll {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-right: 2px;
+  padding-bottom: 20px;
+}
+
+.custom-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.custom-field > label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.custom-field-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.custom-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background-color: var(--bg-color);
+  color: var(--text-primary);
+  font-size: 0.88rem;
+  box-sizing: border-box;
+}
+
+.custom-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.custom-chip {
+  padding: 6px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background-color: var(--bg-color);
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.custom-chip.active {
+  background-color: var(--accent-green);
+  border-color: var(--accent-green);
+  color: #ffffff;
+}
+
+.weekday-toggle-row {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+
+.weekday-btn {
+  padding: 7px 0;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background-color: var(--bg-color);
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.weekday-btn.active {
+  background-color: var(--accent-green);
+  border-color: var(--accent-green);
+  color: #ffffff;
+}
+
+.custom-books-picker-wrap {
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 10px;
+  background-color: var(--bg-color);
+}
+
+.custom-books-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.custom-books-info {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--accent-green);
+}
+
+.custom-books-btns {
+  display: flex;
+  gap: 4px;
+}
+
+.btn-mini-pill {
+  padding: 4px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 5px;
+  background-color: var(--card-bg);
+  color: var(--text-primary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.custom-books-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  gap: 5px;
+  max-height: 190px;
+  overflow-y: auto;
+}
+
+.custom-book-chip {
+  padding: 6px 4px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background-color: var(--card-bg);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.custom-book-chip.active {
+  background-color: var(--accent-green);
+  border-color: var(--accent-green);
+  color: #ffffff;
+}
+
+.custom-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.custom-mode-btn {
+  padding: 8px 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background-color: var(--bg-color);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.custom-mode-btn.active {
+  border-color: var(--accent-green);
+  color: var(--accent-green);
+  background-color: rgba(16, 185, 129, 0.08);
+}
+
+.custom-inline-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--text-primary);
+}
+
+.custom-inline-input .custom-input {
+  width: 96px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.custom-plan-preview {
+  padding: 12px;
+  border-radius: 8px;
+  background-color: rgba(16, 185, 129, 0.08);
+  border: 1px solid var(--accent-green);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.preview-main {
+  font-size: 0.9rem;
+  color: var(--text-primary);
+}
+
+.preview-sub {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.custom-save-btn {
+  width: 100%;
+  padding: 12px;
+  font-size: 0.94rem;
+  font-weight: 700;
+  border-radius: 8px;
+}

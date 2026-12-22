@@ -511,6 +511,20 @@ document.addEventListener('DOMContentLoaded', () => {
     updatePreviewText();
   });
 
+  // 내장 성경앱에서 장 통독 체크 시 오늘 일기 '말씀읽기' 장수 자동 연동
+  window.addEventListener('message', (e) => {
+    const data = e.data;
+    if (!data || data.type !== 'LIVINGBREATH_BIBLE_CHAPTER_READ') return;
+    const delta = Number(data.delta) || 0;
+    if (!delta) return;
+    const el = document.getElementById('input-bible');
+    const cur = parseInt((el && el.value) || currentJournal.faith.bibleChapters || 0, 10) || 0;
+    const next = Math.max(0, cur + delta);
+    if (el) el.value = next;
+    currentJournal.faith.bibleChapters = next;
+    updatePreviewText();
+  });
+
   // 기도 시간 증감
   document.getElementById('btn-prayer-minus')?.addEventListener('click', () => {
     const el = document.getElementById('input-prayer');

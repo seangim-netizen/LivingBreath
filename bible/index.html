@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>📖 성경 66권 다역본 통독</title>
-  <link rel="stylesheet" href="style.css?v=20261106_3">
+  <link rel="stylesheet" href="style.css?v=20261222_1">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="app_logo.png">
   <link rel="apple-touch-icon" href="app_logo.png">
@@ -42,6 +42,7 @@
     <div class="header-row header-row-bottom">
       <button id="btnBookSelectorModal" class="btn-header-action" title="성경 목록 모달">성경선택</button>
       <button id="btnSearch" class="btn-header-action" title="성경 검색">성경검색</button>
+      <button id="btnReadingPlan" class="btn-header-action btn-plan-action" title="성경 통독 계획 (맥체인·연대기·직접만들기)">통독계획</button>
       <button id="btnProgress" class="btn-header-action" title="통독 현황표">통독현황</button>
       <button id="btnRangeRepeat" class="btn-header-action btn-range-action" title="구간 반복 듣기 (예: 12~20절)">구간반복</button>
       <button id="btnQuickFontDec" class="btn-header-action btn-quick-compact" title="글자 크기 축소">가-</button>
@@ -60,6 +61,26 @@
 
   <!-- 메인 레이아웃: 성경 본문 뷰어 -->
   <main class="app-content">
+    <!-- 오늘의 통독 계획 위젯 -->
+    <div id="dailyPlanWidget" class="daily-plan-widget hidden">
+      <div class="widget-header">
+        <div class="widget-title-wrap">
+          <span id="widgetPlanName" class="widget-plan-badge">통독계획</span>
+          <span class="widget-title">Day <span id="widgetDayNum">1</span> <span id="widgetDateText" class="widget-date-text"></span></span>
+        </div>
+        <div class="widget-header-right">
+          <span id="widgetProgressText" class="widget-progress">0 / 0 완료</span>
+          <button id="btnWidgetPrevDay" class="btn-widget-mini" title="이전 일차">◀</button>
+          <button id="btnWidgetNextDayNav" class="btn-widget-mini" title="다음 일차">▶</button>
+          <button id="btnWidgetOpenPlan" class="btn-widget-mini" title="전체 일정 보기">일정</button>
+        </div>
+      </div>
+      <div id="widgetPassageList" class="widget-passage-list"></div>
+      <div id="widgetActionArea" class="widget-action-area hidden">
+        <button id="btnNextPlanDay" class="btn-next-plan-day">🎉 오늘 분량 완료! 다음 일차로 이동 ▶</button>
+      </div>
+    </div>
+
     <div id="bibleViewer" class="bible-viewer">
       <!-- 구절들이 여기에 렌더링됩니다 -->
     </div>
@@ -196,26 +217,191 @@
     </div>
   </div>
 
-  <!-- 통독 현황 현황표 모달 -->
+  <!-- 통독 현황 및 통독 계획 모달 -->
   <div id="progressModal" class="modal">
     <div class="modal-content modal-full-height">
       <div class="modal-header">
-        <h3>통독 현황표</h3>
+        <h3>통독 현황 &amp; 통독 계획</h3>
         <button id="btnCloseProgressModal" class="btn-close">&times;</button>
       </div>
-      <div class="progress-summary-bar">
-        <div class="progress-stats">
-          <span>전체 통독률: <strong id="progressPercentage">0.0%</strong></span>
-          <span class="progress-ratio">(<span id="completedChaptersCount">0</span> / 1189장 완료)</span>
-        </div>
-        <div class="progress-bar-bg">
-          <div id="progressBarFill" class="progress-bar-fill" style="width: 0%;"></div>
-        </div>
-        <button id="btnResetHistory" class="btn-reset-history">기록 초기화</button>
+      <div class="modal-tabs">
+        <button id="tabProgressBoard" class="modal-tab-btn active">1,189장 현황표</button>
+        <button id="tabReadingPlan" class="modal-tab-btn">📅 통독 계획</button>
       </div>
-      <div class="modal-body progress-body">
-        <div id="progressBooksContainer" class="progress-books-container">
-          <!-- 책별 장 바둑판들이 생성됩니다 -->
+
+      <!-- 페이지 1: 1,189장 전체 통독 현황표 -->
+      <div id="pageProgressBoard" class="modal-page-content">
+        <div class="progress-summary-bar">
+          <div class="progress-stats">
+            <span>전체 통독률: <strong id="progressPercentage">0.0%</strong></span>
+            <span class="progress-ratio">(<span id="completedChaptersCount">0</span> / 1189장 완료)</span>
+          </div>
+          <div class="progress-bar-bg">
+            <div id="progressBarFill" class="progress-bar-fill" style="width: 0%;"></div>
+          </div>
+          <button id="btnResetHistory" class="btn-reset-history">기록 초기화</button>
+        </div>
+        <div class="modal-body progress-body">
+          <div id="progressBooksContainer" class="progress-books-container">
+            <!-- 책별 장 바둑판들이 생성됩니다 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 페이지 2: 통독 계획 (맥체인 · 연대기 · 직접만들기) -->
+      <div id="pageReadingPlan" class="modal-page-content hidden">
+        <div class="modal-body plan-body">
+
+          <!-- 2-A. 계획 선택 화면 -->
+          <div id="planSelectionContainer" class="plan-selection-container">
+            <div class="plan-start-date-bar">
+              <label for="planStartDateInput">📅 시작일</label>
+              <input type="date" id="planStartDateInput" class="plan-date-input" value="2027-01-01">
+              <button type="button" id="btnOpenCustomBuilder" class="btn-open-custom-builder">✏️ 직접 만들기</button>
+            </div>
+            <div id="planCardsGrid" class="plan-cards-grid">
+              <!-- JS에서 맥체인, 연대기, 저장된 커스텀 플랜 카드 렌더링 -->
+            </div>
+          </div>
+
+          <!-- 2-B. 직접 만들기(커스텀 플랜 빌더) 화면 -->
+          <div id="customPlanBuilderContainer" class="custom-plan-builder hidden">
+            <div class="custom-builder-header">
+              <button type="button" id="btnBackToPlanList" class="btn-back" style="margin-bottom: 0;">◀ 계획 목록으로</button>
+              <span class="custom-builder-title">✏️ 나만의 통독 계획 만들기</span>
+            </div>
+
+            <div class="custom-builder-scroll">
+              <div class="custom-field">
+                <label for="customPlanName">계획 이름</label>
+                <input type="text" id="customPlanName" class="custom-input" placeholder="예: 2027 나만의 신약+시편 통독" maxlength="40">
+              </div>
+
+              <div class="custom-field-row">
+                <div class="custom-field" style="flex: 1;">
+                  <label for="customPlanStartDate">시작일</label>
+                  <input type="date" id="customPlanStartDate" class="custom-input" value="2027-01-01">
+                </div>
+                <div class="custom-field" style="flex: 1;">
+                  <label>읽는 요일 프리셋</label>
+                  <div class="custom-chip-row compact">
+                    <button type="button" class="custom-chip weekday-preset active" data-days="0,1,2,3,4,5,6">매일</button>
+                    <button type="button" class="custom-chip weekday-preset" data-days="1,2,3,4,5,6">주6일</button>
+                    <button type="button" class="custom-chip weekday-preset" data-days="1,2,3,4,5">평일</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="custom-field">
+                <div class="weekday-toggle-row" id="customWeekdayToggles">
+                  <button type="button" class="weekday-btn active" data-dow="1">월</button>
+                  <button type="button" class="weekday-btn active" data-dow="2">화</button>
+                  <button type="button" class="weekday-btn active" data-dow="3">수</button>
+                  <button type="button" class="weekday-btn active" data-dow="4">목</button>
+                  <button type="button" class="weekday-btn active" data-dow="5">금</button>
+                  <button type="button" class="weekday-btn active" data-dow="6">토</button>
+                  <button type="button" class="weekday-btn active" data-dow="0">일</button>
+                </div>
+              </div>
+
+              <div class="custom-field">
+                <label>읽기 범위 선택</label>
+                <div class="custom-chip-row" id="customScopePresets">
+                  <button type="button" class="custom-chip active" data-scope="ALL">전체 66권</button>
+                  <button type="button" class="custom-chip" data-scope="OT">구약 39권</button>
+                  <button type="button" class="custom-chip" data-scope="NT">신약 27권</button>
+                  <button type="button" class="custom-chip" data-scope="GOSPELS">복음서</button>
+                  <button type="button" class="custom-chip" data-scope="POETIC">시가서</button>
+                  <button type="button" class="custom-chip" data-scope="PAUL">바울서신</button>
+                  <button type="button" class="custom-chip" data-scope="MANUAL">직접 권 선택</button>
+                </div>
+              </div>
+
+              <!-- 직접 권 선택 그리드 -->
+              <div id="customBooksPickerWrap" class="custom-books-picker-wrap hidden">
+                <div class="custom-books-actions">
+                  <span id="customSelectedBooksInfo" class="custom-books-info">선택: 0권 (0장)</span>
+                  <div class="custom-books-btns">
+                    <button type="button" id="btnSelectAllOT" class="btn-mini-pill">구약 전체</button>
+                    <button type="button" id="btnSelectAllNT" class="btn-mini-pill">신약 전체</button>
+                    <button type="button" id="btnClearBooks" class="btn-mini-pill">초기화</button>
+                  </div>
+                </div>
+                <div id="customBooksGrid" class="custom-books-grid"></div>
+              </div>
+
+              <div class="custom-field">
+                <label>목표 분량 설정</label>
+                <div class="custom-mode-tabs">
+                  <button type="button" id="btnModeByDays" class="custom-mode-btn active">기간(일수)으로 정하기</button>
+                  <button type="button" id="btnModeByChapters" class="custom-mode-btn">하루 장수로 정하기</button>
+                </div>
+
+                <div id="customModeDaysPanel" class="custom-mode-panel">
+                  <div class="custom-chip-row compact" style="margin-bottom: 8px;">
+                    <button type="button" class="custom-chip days-preset" data-val="30">30일</button>
+                    <button type="button" class="custom-chip days-preset" data-val="60">60일</button>
+                    <button type="button" class="custom-chip days-preset" data-val="90">90일</button>
+                    <button type="button" class="custom-chip days-preset" data-val="180">180일</button>
+                    <button type="button" class="custom-chip days-preset active" data-val="365">365일</button>
+                  </div>
+                  <div class="custom-inline-input">
+                    <input type="number" id="customPlanDays" class="custom-input" min="1" max="1189" value="365">
+                    <span>일 동안 읽기</span>
+                  </div>
+                </div>
+
+                <div id="customModeChaptersPanel" class="custom-mode-panel hidden">
+                  <div class="custom-chip-row compact" style="margin-bottom: 8px;">
+                    <button type="button" class="custom-chip ch-preset" data-val="1">1장</button>
+                    <button type="button" class="custom-chip ch-preset" data-val="2">2장</button>
+                    <button type="button" class="custom-chip ch-preset active" data-val="3">3장</button>
+                    <button type="button" class="custom-chip ch-preset" data-val="4">4장</button>
+                    <button type="button" class="custom-chip ch-preset" data-val="5">5장</button>
+                    <button type="button" class="custom-chip ch-preset" data-val="10">10장</button>
+                  </div>
+                  <div class="custom-inline-input">
+                    <span>하루</span>
+                    <input type="number" id="customPlanChPerDay" class="custom-input" min="1" max="50" value="3">
+                    <span>장씩 읽기</span>
+                  </div>
+                </div>
+              </div>
+
+              <div id="customPlanPreview" class="custom-plan-preview">
+                <!-- 실시간 미리보기 요약 -->
+              </div>
+
+              <button type="button" id="btnSaveCustomPlan" class="btn-primary custom-save-btn">✅ 통독 계획 저장하고 시작하기</button>
+            </div>
+          </div>
+
+          <!-- 2-C. 진행 중인 통독 계획 화면 -->
+          <div id="activePlanContainer" class="active-plan-container hidden">
+            <div class="active-plan-header">
+              <div class="active-plan-top-row">
+                <div>
+                  <h4 id="activePlanTitle" class="active-plan-title">통독 계획</h4>
+                  <p id="activePlanDesc" class="active-plan-desc"></p>
+                </div>
+                <button type="button" id="btnQuitPlan" class="btn-quit-plan">계획 변경</button>
+              </div>
+              <div class="active-plan-tools">
+                <button type="button" id="btnJumpTodayPlan" class="btn-plan-tool">📅 오늘 날짜로</button>
+                <button type="button" id="btnCatchUpPlan" class="btn-plan-tool">🔄 오늘부터 다시 맞추기</button>
+              </div>
+              <div class="progress-stats" style="margin-top: 8px;">
+                <span id="activePlanProgressText" style="font-size: 0.82rem;">진행률: 0 / 365일</span>
+              </div>
+              <div class="progress-bar-bg" style="margin-top: 6px;">
+                <div id="activePlanBarFill" class="progress-bar-fill" style="width: 0%;"></div>
+              </div>
+            </div>
+            <div id="activePlanDaysList" class="active-plan-days-list">
+              <!-- 일차별 리스트 -->
+            </div>
+          </div>
+
         </div>
       </div>
     </div>
@@ -345,6 +531,6 @@
   <script src="./bible_db_66.js?v=20261106_1"></script>
   
   <!-- 애플리케이션 로직 -->
-  <script src="app.js?v=20261106_3"></script>
+  <script src="app.js?v=20261222_1"></script>
 </body>
 </html>

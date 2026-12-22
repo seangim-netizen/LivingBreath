@@ -95,6 +95,7 @@ let state = {
   theme: "theme-sepia",
   activePlan: null,
   planActiveDay: {},
+  planStartDates: {},
   repeatMode: "NONE"
 };
 
@@ -401,6 +402,8 @@ function init() {
   // 통독 계획 상태 초기 설정
   if (state.activePlan === undefined) state.activePlan = null;
   if (state.planActiveDay === undefined) state.planActiveDay = {};
+  if (state.planStartDates === undefined) state.planStartDates = {};
+  loadCustomPlans();
   
   // 오늘의 통독 위젯 렌더링
   renderDailyPlanWidget();
@@ -820,33 +823,59 @@ function setupEventListeners() {
   setupRangeRepeatControls();
   setupChapterSwipe();
 
-  // 통독 계획 서브 탭 전환
-  if (tabProgressBoard && tabReadingPlan) {
-    tabProgressBoard.addEventListener("click", () => {
-      tabProgressBoard.classList.add("active");
-      tabReadingPlan.classList.remove("active");
-      pageProgressBoard.classList.remove("hidden");
-      pageReadingPlan.classList.add("hidden");
-    });
-    
-    tabReadingPlan.addEventListener("click", () => {
-      tabReadingPlan.classList.add("active");
-      tabProgressBoard.classList.remove("active");
-      pageReadingPlan.classList.remove("hidden");
-      pageProgressBoard.classList.add("hidden");
-      renderReadingPlanTab();
+  // 헤더 [통독계획] 버튼 -> 모달 열고 바로 통독 계획 탭으로 전환
+  const btnReadingPlan = document.getElementById("btnReadingPlan");
+  if (btnReadingPlan) {
+    btnReadingPlan.addEventListener("click", () => {
+      openReadingPlanModal();
     });
   }
 
-  // 계획 중단 버튼 클릭
+  // 통독 계획 서브 탭 전환
+  if (tabProgressBoard && tabReadingPlan) {
+    tabProgressBoard.addEventListener("click", () => {
+      switchProgressModalTab("board");
+    });
+    
+    tabReadingPlan.addEventListener("click", () => {
+      switchProgressModalTab("plan");
+    });
+  }
+
+  // 계획 변경(중단) 버튼 클릭
   if (btnQuitPlan) {
     btnQuitPlan.addEventListener("click", quitActivePlan);
   }
 
-  // 오늘의 통독 위젯 - 다음 일차 버튼 클릭
+  // 오늘의 통독 위젯 컨트롤
   if (btnNextPlanDay) {
     btnNextPlanDay.addEventListener("click", advancePlanDay);
   }
+  const btnWidgetPrevDay = document.getElementById("btnWidgetPrevDay");
+  if (btnWidgetPrevDay) {
+    btnWidgetPrevDay.addEventListener("click", () => stepPlanDay(-1));
+  }
+  const btnWidgetNextDayNav = document.getElementById("btnWidgetNextDayNav");
+  if (btnWidgetNextDayNav) {
+    btnWidgetNextDayNav.addEventListener("click", () => stepPlanDay(1));
+  }
+  const btnWidgetOpenPlan = document.getElementById("btnWidgetOpenPlan");
+  if (btnWidgetOpenPlan) {
+    btnWidgetOpenPlan.addEventListener("click", () => openReadingPlanModal());
+  }
+
+  // 진행 중 계획 도구 버튼 (오늘 날짜로 / 오늘부터 다시 맞추기)
+  const btnJumpTodayPlan = document.getElementById("btnJumpTodayPlan");
+  if (btnJumpTodayPlan) {
+    btnJumpTodayPlan.addEventListener("click", jumpToTodayInActivePlan);
+  }
+  const btnCatchUpPlan = document.getElementById("btnCatchUpPlan");
+  if (btnCatchUpPlan) {
+    btnCatchUpPlan.addEventListener("click", catchUpActivePlanToToday);
+  }
+
+  // 직접 만들기(커스텀 플랜 빌더) 이벤트 바인딩
+  setupCustomPlanBuilder();
 }
 
 // 토스트 메시지
@@ -1046,13 +1075,15 @@ function toggleCurrentChapterRead() {
   }
   
   const idx = readHistory[book].indexOf(chapter);
-  if (idx === -1) {
+  const isNowRead = idx === -1;
+  if (isNowRead) {
     readHistory[book].push(chapter);
     showToast(`${book} ${chapter}${unit} 통독 체크 완료!`);
   } else {
     readHistory[book].splice(idx, 1);
     showToast(`${book} ${chapter}${unit} 통독 체크 해제.`);
   }
+  notifyParentChapterRead(isNowRead ? 1 : -1, book, chapter);
   
   saveReadHistory();
   updateReadCheckButtonState();
@@ -1154,6 +1185,7 @@ function renderBible() {
   });
   
   updateReadCheckButtonState();
+  if (typeof renderDailyPlanWidget === "function") renderDailyPlanWidget();
 }
 
 // 실제 화면에 렌더링 실행
@@ -2225,6 +2257,7 @@ function speakNextTTS(fromAutoEnd = false) {
     if (!readHistory[completedBook].includes(completedChapter)) {
       readHistory[completedBook].push(completedChapter);
       saveReadHistory();
+      notifyParentChapterRead(1, completedBook, completedChapter);
       updateReadCheckButtonState();
       if (typeof renderDailyPlanWidget === "function") renderDailyPlanWidget();
       if (typeof renderReadingPlanTab === "function" && progressModal.classList.contains("active")) renderReadingPlanTab();
@@ -2733,193 +2766,392 @@ function resetHistoryAction() {
 }
 
 // ==========================================
-// 통독 계획 데이터 및 로직 구현
+// 통독 계획 데이터 및 로직 구현 (맥체인 · 연대기 · 직접만들기)
 // ==========================================
 
-const READING_PLANS = {
-  YEAR_1: {
-    id: "YEAR_1",
-    name: "연간 1독 코스",
-    desc: "성경 창세기부터 요한계시록까지 하루 약 3장씩 1년(365일) 동안 차례대로 완독하는 코스입니다.",
-    days: 365,
-    generate: () => {
-      const all = [];
-      BIBLE_METADATA.forEach(b => {
-        for (let c = 1; c <= b.chapters; c++) {
-          all.push({ book: b.name, chapter: c });
-        }
-      });
-      const plan = {};
-      for (let d = 1; d <= 365; d++) {
-        const start = Math.floor((d - 1) * all.length / 365);
-        const end = Math.floor(d * all.length / 365);
-        plan[d] = all.slice(start, end);
-      }
-      return plan;
+const CUSTOM_PLANS_STORAGE_KEY = "my_bible_custom_plans";
+let customPlans = [];
+const planScheduleCache = {};
+
+// 부모 앱(LivingBreath)으로 말씀 읽기 장수 변경 알림
+function notifyParentChapterRead(delta, book, chapter) {
+  try {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({
+        type: "LIVINGBREATH_BIBLE_CHAPTER_READ",
+        delta,
+        book,
+        chapter
+      }, "*");
     }
-  },
+  } catch (e) {}
+}
+
+function loadCustomPlans() {
+  try {
+    const raw = localStorage.getItem(CUSTOM_PLANS_STORAGE_KEY);
+    customPlans = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(customPlans)) customPlans = [];
+  } catch (e) {
+    customPlans = [];
+  }
+}
+
+function saveCustomPlans() {
+  try {
+    localStorage.setItem(CUSTOM_PLANS_STORAGE_KEY, JSON.stringify(customPlans));
+  } catch (e) {}
+}
+
+function getDefaultStartDateStr() {
+  const now = new Date();
+  // 연말(12월)에는 내년 1월 1일을 기본 시작일로 제안, 그 외에는 오늘 날짜
+  if (now.getMonth() === 11) {
+    return `${now.getFullYear() + 1}-01-01`;
+  }
+  return formatDateISO(now);
+}
+
+function formatDateISO(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function parseDateISO(str) {
+  if (!str || !/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+  const [y, m, d] = str.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+const WEEKDAY_KR = ["일", "월", "화", "수", "목", "금", "토"];
+
+function formatShortDateKR(dateObj) {
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const d = String(dateObj.getDate()).padStart(2, "0");
+  const w = WEEKDAY_KR[dateObj.getDay()];
+  return `${m}/${d} (${w})`;
+}
+
+// 특정 플랜의 Day 1..N에 해당하는 실제 달력 날짜 배열 계산 (요일 필터 지원)
+function computePlanDates(startDateStr, totalDays, weekdays) {
+  const allowed = (Array.isArray(weekdays) && weekdays.length > 0)
+    ? new Set(weekdays.map(Number))
+    : new Set([0, 1, 2, 3, 4, 5, 6]);
+  const cur = parseDateISO(startDateStr);
+  const dates = [];
+  let guard = 0;
+  while (dates.length < totalDays && guard < totalDays * 10 + 30) {
+    if (allowed.has(cur.getDay())) {
+      dates.push(new Date(cur.getFullYear(), cur.getMonth(), cur.getDate()));
+    }
+    cur.setDate(cur.getDate() + 1);
+    guard++;
+  }
+  return dates;
+}
+
+// 성경 구절 배열을 총 days일에 고르게 배분
+function distributeChapters(chapters, days) {
+  const plan = {};
+  const safeDays = Math.max(1, Math.min(days, chapters.length || 1));
+  for (let d = 1; d <= safeDays; d++) {
+    const start = Math.floor((d - 1) * chapters.length / safeDays);
+    const end = Math.floor(d * chapters.length / safeDays);
+    plan[d] = chapters.slice(start, end);
+  }
+  return plan;
+}
+
+// 연대기 성경통독 순서 (66권 전체 1,189장 무누락·무중복 배치)
+const CHRONOLOGICAL_SEGMENTS = [
+  // 1. 태초와 족장 시대
+  ["창세기", 1, 11],
+  ["욥기", 1, 42],
+  ["창세기", 12, 50],
+  // 2. 출애굽과 광야 시대
+  ["출애굽기", 1, 40],
+  ["레위기", 1, 27],
+  ["민수기", 1, 36],
+  ["시편", 90, 90],
+  ["신명기", 1, 34],
+  // 3. 가나안 정복과 사사 시대
+  ["여호수아", 1, 24],
+  ["사사기", 1, 21],
+  ["룻기", 1, 4],
+  // 4. 통일왕국 시대 (사울 · 다윗 · 솔로몬)
+  ["사무엘상", 1, 20],
+  ["시편", 11, 11], ["시편", 59, 59],
+  ["사무엘상", 21, 24],
+  ["시편", 34, 34], ["시편", 52, 52], ["시편", 54, 54], ["시편", 56, 57], ["시편", 63, 63], ["시편", 142, 142],
+  ["사무엘상", 25, 31],
+  ["역대상", 1, 10],
+  ["사무엘하", 1, 10],
+  ["역대상", 11, 19],
+  ["시편", 1, 10], ["시편", 12, 33], ["시편", 35, 50],
+  ["사무엘하", 11, 12],
+  ["시편", 51, 51],
+  ["사무엘하", 13, 24],
+  ["역대상", 20, 29],
+  ["시편", 53, 53], ["시편", 55, 55], ["시편", 58, 58], ["시편", 60, 62], ["시편", 64, 72],
+  ["열왕기상", 1, 11],
+  ["역대하", 1, 9],
+  ["아가", 1, 8],
+  ["잠언", 1, 31],
+  ["전도서", 1, 12],
+  // 5. 분열왕국과 선지자 시대
+  ["열왕기상", 12, 22],
+  ["역대하", 10, 20],
+  ["열왕기하", 1, 14],
+  ["역대하", 21, 25],
+  ["오바디야", 1, 1],
+  ["요엘", 1, 3],
+  ["요나", 1, 4],
+  ["아모스", 1, 9],
+  ["호세아", 1, 14],
+  ["열왕기하", 15, 20],
+  ["역대하", 26, 32],
+  ["이사야", 1, 66],
+  ["미가", 1, 7],
+  ["열왕기하", 21, 25],
+  ["역대하", 33, 36],
+  ["나훔", 1, 3],
+  ["스바냐", 1, 3],
+  ["하박국", 1, 3],
+  ["예레미야", 1, 52],
+  ["예레미야애가", 1, 5],
+  // 6. 포로기와 귀환 시대
+  ["다니엘", 1, 12],
+  ["에스겔", 1, 48],
+  ["시편", 73, 89], ["시편", 91, 141], ["시편", 143, 150],
+  ["에스라", 1, 6],
+  ["학개", 1, 2],
+  ["스가랴", 1, 14],
+  ["에스더", 1, 10],
+  ["에스라", 7, 10],
+  ["느헤미야", 1, 13],
+  ["말라기", 1, 4],
+  // 7. 신약 복음서 시대
+  ["누가복음", 1, 24],
+  ["마태복음", 1, 28],
+  ["마가복음", 1, 16],
+  ["요한복음", 1, 21],
+  // 8. 초대교회와 사도행전 · 서신서 시대
+  ["사도행전", 1, 14],
+  ["야고보서", 1, 5],
+  ["갈라디아서", 1, 6],
+  ["사도행전", 15, 18],
+  ["데살로니가전서", 1, 5],
+  ["데살로니가후서", 1, 3],
+  ["사도행전", 19, 20],
+  ["고린도전서", 1, 16],
+  ["고린도후서", 1, 13],
+  ["로마서", 1, 16],
+  ["사도행전", 21, 28],
+  ["에베소서", 1, 6],
+  ["빌립보서", 1, 4],
+  ["골로새서", 1, 4],
+  ["빌레몬서", 1, 1],
+  ["디모데전서", 1, 6],
+  ["디도서", 1, 3],
+  ["베드로전서", 1, 5],
+  ["디모데후서", 1, 4],
+  ["베드로후서", 1, 3],
+  ["히브리서", 1, 13],
+  ["유다서", 1, 1],
+  ["요한1서", 1, 5],
+  ["요한2서", 1, 1],
+  ["요한3서", 1, 1],
+  ["요한계시록", 1, 22]
+];
+
+function buildBookChaptersList(bookNames) {
+  const list = [];
+  bookNames.forEach(name => {
+    const b = BIBLE_METADATA.find(x => x.name === name);
+    if (b) {
+      for (let c = 1; c <= b.chapters; c++) {
+        list.push({ book: b.name, chapter: c });
+      }
+    }
+  });
+  return list;
+}
+
+const READING_PLANS = {
   MCHEYNE: {
     id: "MCHEYNE",
-    name: "맥체인 4트랙 공동체 성경읽기",
-    desc: "구약 역사, 신약, 구약 예언/시가, 시편/서신서 4개 트랙을 매일 한 장씩 교차 정독하여 지루하지 않게 1독하는 1년 코스입니다.",
+    badge: "맥체인",
+    name: "📖 맥체인 1년 성경통독 (4트랙)",
+    desc: "매일 4곳(구약 2 + 신약·시편 2)을 교차 읽기하여 1년 동안 구약 1독 · 신약 2독 · 시편 2독을 완주하는 클래식 통독표입니다. (Day 1: 창 1 · 스 1 · 마 1 · 행 1)",
     days: 365,
+    weekdays: [0, 1, 2, 3, 4, 5, 6],
     generate: () => {
-      const t1Books = ["창세기", "출애굽기", "레위기", "민수기", "신명기", "여호수아", "사사기", "룻기", "사무엘상", "사무엘하", "열왕기상", "열왕기하", "역대상", "역대하", "에스라", "느헤미야", "에스더"];
-      const t1 = [];
-      t1Books.forEach(name => {
-        const b = BIBLE_METADATA.find(x => x.name === name);
-        if (b) {
-          for (let c = 1; c <= b.chapters; c++) t1.push({ book: b.name, chapter: c });
-        }
-      });
-
-      const t2Books = ["마태복음", "마가복음", "누가복음", "요한복음", "사도행전", "로마서", "고린도전서", "고린도후서", "갈라디아서", "에베소서", "빌립보서", "골로새서", "데살로니가전서", "데살로니가후서", "디모데전서", "디모데후서", "디도서", "빌레몬서", "히브리서", "야고보서", "베드로전서", "베드로후서", "요한1서", "요한2서", "요한3서", "유다서"];
-      const t2 = [];
-      t2Books.forEach(name => {
-        const b = BIBLE_METADATA.find(x => x.name === name);
-        if (b) {
-          for (let c = 1; c <= b.chapters; c++) t2.push({ book: b.name, chapter: c });
-        }
-      });
-
-      const t3Books = ["욥기", "잠언", "전도서", "아가", "이사야", "예레미야", "예레미야애가", "에스겔", "다니엘", "호세아", "요엘", "아모스", "오바디야", "요나", "미가", "나훔", "하박국", "스바냐", "학개", "스가랴", "말라기"];
-      const t3 = [];
-      t3Books.forEach(name => {
-        const b = BIBLE_METADATA.find(x => x.name === name);
-        if (b) {
-          for (let c = 1; c <= b.chapters; c++) t3.push({ book: b.name, chapter: c });
-        }
-      });
-
-      const t4 = [];
-      for (let c = 1; c <= 150; c++) t4.push({ book: "시편", chapter: c });
-      for (let c = 1; c <= 22; c++) t4.push({ book: "요한계시록", chapter: c });
-      for (let c = 1; c <= 150; c++) t4.push({ book: "시편", chapter: c });
-      const t4Books = ["히브리서", "야고보서", "베드로전서", "베드로후서", "요한1서", "요한2서", "요한3서", "유다서", "빌레몬서", "디도서", "데살로니가후서"];
-      t4Books.forEach(name => {
-        const b = BIBLE_METADATA.find(x => x.name === name);
-        if (b) {
-          for (let c = 1; c <= b.chapters; c++) {
-            if (t4.length < 365) t4.push({ book: b.name, chapter: c });
-          }
-        }
-      });
-      while (t4.length < 365) {
-        t4.push({ book: "시편", chapter: 1 });
-      }
+      // 트랙 1: 구약 역사 1 (창세기 ~ 역대하, 403장)
+      const t1 = buildBookChaptersList([
+        "창세기", "출애굽기", "레위기", "민수기", "신명기",
+        "여호수아", "사사기", "룻기", "사무엘상", "사무엘하",
+        "열왕기상", "열왕기하", "역대상", "역대하"
+      ]);
+      // 트랙 2: 구약 역사 2 · 지혜 · 선지서 (에스라 ~ 말라기, 시편 제외, 376장)
+      const t2 = buildBookChaptersList([
+        "에스라", "느헤미야", "에스더", "욥기", "잠언", "전도서", "아가",
+        "이사야", "예레미야", "예레미야애가", "에스겔", "다니엘",
+        "호세아", "요엘", "아모스", "오바디야", "요나", "미가",
+        "나훔", "하박국", "스바냐", "학개", "스가랴", "말라기"
+      ]);
+      // 트랙 3: 신약 1독(마태~계시록 260장) + 시편 1독(150편) = 410장
+      const ntAll = BIBLE_METADATA.filter(b => b.type === "NT").map(b => b.name);
+      const t3 = [
+        ...buildBookChaptersList(ntAll),
+        ...buildBookChaptersList(["시편"])
+      ];
+      // 트랙 4: 신약 2독(사도행전~계시록 171장 + 복음서 89장) + 시편 2독(150편) = 410장
+      const ntFromActs = ntAll.slice(4).concat(ntAll.slice(0, 4));
+      const t4 = [
+        ...buildBookChaptersList(ntFromActs),
+        ...buildBookChaptersList(["시편"])
+      ];
 
       const plan = {};
       for (let d = 1; d <= 365; d++) {
         plan[d] = [];
-        const s1 = Math.floor((d - 1) * t1.length / 365);
-        const e1 = Math.floor(d * t1.length / 365);
-        t1.slice(s1, e1).forEach(x => plan[d].push(x));
-
-        const s2 = Math.floor((d - 1) * t2.length / 365);
-        const e2 = Math.floor(d * t2.length / 365);
-        t2.slice(s2, e2).forEach(x => plan[d].push(x));
-
-        const s3 = Math.floor((d - 1) * t3.length / 365);
-        const e3 = Math.floor(d * t3.length / 365);
-        t3.slice(s3, e3).forEach(x => plan[d].push(x));
-
-        if (t4[d - 1]) plan[d].push(t4[d - 1]);
+        [t1, t2, t3, t4].forEach(track => {
+          const s = Math.floor((d - 1) * track.length / 365);
+          const e = Math.floor(d * track.length / 365);
+          for (let i = s; i < e; i++) plan[d].push(track[i]);
+        });
       }
       return plan;
     }
   },
-  HISTORICAL: {
-    id: "HISTORICAL",
-    name: "구약 역사서 50일 통독",
-    desc: "창세기부터 에스더까지 이스라엘 역사를 다루는 17권의 성경(422장)을 50일 동안 집중 학습합니다.",
-    days: 50,
-    generate: () => {
-      const historicalBooks = ["창세기", "출애굽기", "레위기", "민수기", "신명기", "여호수아", "사사기", "룻기", "사무엘상", "사무엘하", "열왕기상", "열왕기하", "역대상", "역대하", "에스라", "느헤미야", "에스더"];
-      const all = [];
-      BIBLE_METADATA.forEach(b => {
-        if (historicalBooks.includes(b.name)) {
-          for (let c = 1; c <= b.chapters; c++) all.push({ book: b.name, chapter: c });
-        }
-      });
-      const plan = {};
-      for (let d = 1; d <= 50; d++) {
-        const start = Math.floor((d - 1) * all.length / 50);
-        const end = Math.floor(d * all.length / 50);
-        plan[d] = all.slice(start, end);
-      }
-      return plan;
-    }
-  },
-  POETIC: {
-    id: "POETIC",
-    name: "시가서 30일 집중 통독",
-    desc: "욥기, 시편, 잠언, 전도서, 아가 5권(243장)에 담긴 찬양과 시적 지혜를 한 달 동안 깊이 묵상합니다.",
-    days: 30,
-    generate: () => {
-      const poeticBooks = ["욥기", "시편", "잠언", "전도서", "아가"];
-      const all = [];
-      BIBLE_METADATA.forEach(b => {
-        if (poeticBooks.includes(b.name)) {
-          for (let c = 1; c <= b.chapters; c++) all.push({ book: b.name, chapter: c });
-        }
-      });
-      const plan = {};
-      for (let d = 1; d <= 30; d++) {
-        const start = Math.floor((d - 1) * all.length / 30);
-        const end = Math.floor(d * all.length / 30);
-        plan[d] = all.slice(start, end);
-      }
-      return plan;
-    }
-  },
-  GOSPELS: {
-    id: "GOSPELS",
-    name: "복음서 30일 통독",
-    desc: "예수님의 생애와 구원 계획을 기록한 마태, 마가, 누가, 요한복음(89장)을 30일간 매일 나누어 읽습니다.",
-    days: 30,
-    generate: () => {
-      const gospels = ["마태복음", "마가복음", "누가복음", "요한복음"];
-      const all = [];
-      BIBLE_METADATA.forEach(b => {
-        if (gospels.includes(b.name)) {
-          for (let c = 1; c <= b.chapters; c++) all.push({ book: b.name, chapter: c });
-        }
-      });
-      const plan = {};
-      for (let d = 1; d <= 30; d++) {
-        const start = Math.floor((d - 1) * all.length / 30);
-        const end = Math.floor(d * all.length / 30);
-        plan[d] = all.slice(start, end);
-      }
-      return plan;
-    }
-  },
-  NEW_TESTAMENT: {
-    id: "NEW_TESTAMENT",
-    name: "신약성경 90일 정복",
-    desc: "예수님의 말씀과 초대 교회 선교, 사도들의 서신 및 요한계시록까지 신약 전체(260장)를 90일 만에 완독합니다.",
-    days: 90,
+  CHRONOLOGICAL: {
+    id: "CHRONOLOGICAL",
+    badge: "연대기",
+    name: "⏳ 연대기 1년 성경통독 (66권 전체)",
+    desc: "성경 사건이 일어난 역사적 시간 순서(창조·족장 → 욥기 → 출애굽 → 왕국·시편·선지서 → 복음서 → 사도행전·서신서)대로 66권 1,189장을 365일 동안 완독합니다.",
+    days: 365,
+    weekdays: [0, 1, 2, 3, 4, 5, 6],
     generate: () => {
       const all = [];
-      BIBLE_METADATA.forEach(b => {
-        if (b.type === "NT") {
-          for (let c = 1; c <= b.chapters; c++) all.push({ book: b.name, chapter: c });
+      CHRONOLOGICAL_SEGMENTS.forEach(([book, startCh, endCh]) => {
+        for (let c = startCh; c <= endCh; c++) {
+          all.push({ book, chapter: c });
         }
       });
-      const plan = {};
-      for (let d = 1; d <= 90; d++) {
-        const start = Math.floor((d - 1) * all.length / 90);
-        const end = Math.floor(d * all.length / 90);
-        plan[d] = all.slice(start, end);
-      }
-      return plan;
+      return distributeChapters(all, 365);
     }
   }
 };
 
+// 내장 플랜 + 커스텀 플랜 통합 조회
+function getPlanById(planId) {
+  if (!planId) return null;
+  if (READING_PLANS[planId]) return READING_PLANS[planId];
+  const custom = customPlans.find(p => p.id === planId);
+  if (!custom) return null;
+  return {
+    id: custom.id,
+    badge: "나만의 계획",
+    name: `✏️ ${custom.name}`,
+    desc: `${custom.books.length}권 (${custom.totalChapters}장) · ${custom.days}일 코스 · ${formatWeekdaysSummary(custom.weekdays)}`,
+    days: custom.days,
+    weekdays: custom.weekdays || [0, 1, 2, 3, 4, 5, 6],
+    isCustom: true,
+    customMeta: custom,
+    generate: () => {
+      const chapters = buildBookChaptersList(custom.books);
+      return distributeChapters(chapters, custom.days);
+    }
+  };
+}
+
+function getPlanSchedule(plan) {
+  if (!plan) return {};
+  if (!planScheduleCache[plan.id]) {
+    planScheduleCache[plan.id] = plan.generate();
+  }
+  return planScheduleCache[plan.id];
+}
+
+function getPlanStartDate(planId) {
+  if (state.planStartDates && state.planStartDates[planId]) {
+    return state.planStartDates[planId];
+  }
+  const custom = customPlans.find(p => p.id === planId);
+  if (custom && custom.startDate) return custom.startDate;
+  return getDefaultStartDateStr();
+}
+
+function formatWeekdaysSummary(weekdays) {
+  if (!weekdays || weekdays.length === 7) return "매일";
+  const sorted = [...weekdays].sort((a, b) => a - b);
+  if (sorted.join(",") === "1,2,3,4,5") return "평일(월~금)";
+  if (sorted.join(",") === "1,2,3,4,5,6") return "주6일(월~토)";
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  return order.filter(d => sorted.includes(d)).map(d => WEEKDAY_KR[d]).join("·");
+}
+
+function formatPassagesCompact(passages) {
+  if (!passages || passages.length === 0) return "";
+  const groups = [];
+  passages.forEach(p => {
+    const last = groups[groups.length - 1];
+    if (last && last.book === p.book && last.end + 1 === p.chapter) {
+      last.end = p.chapter;
+    } else {
+      groups.push({ book: p.book, start: p.chapter, end: p.chapter });
+    }
+  });
+  return groups.map(g => {
+    const unit = getChapterLabel(g.book);
+    return g.start === g.end ? `${g.book} ${g.start}${unit}` : `${g.book} ${g.start}~${g.end}${unit}`;
+  }).join(", ");
+}
+
+// 모달 탭 전환 및 열기 헬퍼
+function switchProgressModalTab(mode) {
+  if (!tabProgressBoard || !tabReadingPlan) return;
+  if (mode === "plan") {
+    tabReadingPlan.classList.add("active");
+    tabProgressBoard.classList.remove("active");
+    pageReadingPlan.classList.remove("hidden");
+    pageProgressBoard.classList.add("hidden");
+    renderReadingPlanTab();
+  } else {
+    tabProgressBoard.classList.add("active");
+    tabReadingPlan.classList.remove("active");
+    pageProgressBoard.classList.remove("hidden");
+    pageReadingPlan.classList.add("hidden");
+    renderProgressBoard();
+  }
+}
+
+function openReadingPlanModal() {
+  if (!progressModal) return;
+  openModal(progressModal);
+  switchProgressModalTab("plan");
+}
+
 // 통독 계획 탭 메인 렌더러
 function renderReadingPlanTab() {
-  if (!state.activePlan) {
+  const customBuilderEl = document.getElementById("customPlanBuilderContainer");
+  if (customBuilderEl) customBuilderEl.classList.add("hidden");
+
+  const startDateInput = document.getElementById("planStartDateInput");
+  if (startDateInput && !startDateInput.dataset.userEdited) {
+    startDateInput.value = getDefaultStartDateStr();
+  }
+
+  if (!state.activePlan || !getPlanById(state.activePlan)) {
+    if (state.activePlan && !getPlanById(state.activePlan)) {
+      state.activePlan = null;
+      saveSettings();
+    }
     planSelectionContainer.classList.remove("hidden");
     activePlanContainer.classList.add("hidden");
     renderPlanSelection();
@@ -2930,10 +3162,13 @@ function renderReadingPlanTab() {
   }
 }
 
-// 계획 선택 목록 렌더링
+// 계획 선택 목록 렌더링 (맥체인 · 연대기 · 직접 만든 계획들)
 function renderPlanSelection() {
+  if (!planCardsGrid) return;
   planCardsGrid.innerHTML = "";
-  Object.keys(READING_PLANS).forEach(key => {
+
+  // 1. 기본 2대 핵심 플랜: 맥체인, 연대기
+  ["MCHEYNE", "CHRONOLOGICAL"].forEach(key => {
     const plan = READING_PLANS[key];
     const card = document.createElement("div");
     card.className = "plan-card";
@@ -2943,75 +3178,143 @@ function renderPlanSelection() {
         <span class="plan-card-duration">${plan.days}일 코스</span>
       </div>
       <p class="plan-card-desc">${plan.desc}</p>
-      <button class="btn-start-plan" data-id="${plan.id}">도전하기</button>
+      <div class="plan-card-actions">
+        <button type="button" class="btn-start-plan" data-id="${plan.id}">이 계획으로 시작</button>
+      </div>
     `;
-    
     card.querySelector(".btn-start-plan").addEventListener("click", () => {
-      startPlan(plan.id);
+      const startInput = document.getElementById("planStartDateInput");
+      const startDate = (startInput && startInput.value) ? startInput.value : getDefaultStartDateStr();
+      startPlan(plan.id, startDate);
     });
     planCardsGrid.appendChild(card);
   });
+
+  // 2. 사용자가 직접 만든 커스텀 플랜 목록
+  if (customPlans.length > 0) {
+    const secTitle = document.createElement("div");
+    secTitle.className = "plan-section-divider";
+    secTitle.textContent = `내가 만든 통독 계획 (${customPlans.length})`;
+    planCardsGrid.appendChild(secTitle);
+
+    customPlans.forEach(cp => {
+      const plan = getPlanById(cp.id);
+      if (!plan) return;
+      const card = document.createElement("div");
+      card.className = "plan-card plan-card-custom";
+      card.innerHTML = `
+        <div class="plan-card-header">
+          <span class="plan-card-title">${plan.name}</span>
+          <span class="plan-card-duration">${plan.days}일 · ${cp.startDate || ""}</span>
+        </div>
+        <p class="plan-card-desc">${plan.desc}</p>
+        <div class="plan-card-actions">
+          <button type="button" class="btn-delete-custom-plan" data-id="${cp.id}">삭제</button>
+          <button type="button" class="btn-start-plan" data-id="${cp.id}">시작하기</button>
+        </div>
+      `;
+      card.querySelector(".btn-start-plan").addEventListener("click", () => {
+        startPlan(cp.id, cp.startDate || getDefaultStartDateStr());
+      });
+      card.querySelector(".btn-delete-custom-plan").addEventListener("click", () => {
+        deleteCustomPlan(cp.id);
+      });
+      planCardsGrid.appendChild(card);
+    });
+  }
+
+  // 3. 직접 만들기 안내 카드
+  const createCard = document.createElement("div");
+  createCard.className = "plan-card plan-card-create";
+  createCard.innerHTML = `
+    <div class="plan-card-header">
+      <span class="plan-card-title">✏️ 나만의 통독 계획 직접 만들기</span>
+      <span class="plan-card-duration">맞춤 설정</span>
+    </div>
+    <p class="plan-card-desc">원하는 성경 범위(66권 자유 선택), 목표 일수 또는 하루 장수, 읽는 요일(매일·주6일·평일)을 조합해 나만의 2027 통독표를 자동 생성합니다.</p>
+    <div class="plan-card-actions">
+      <button type="button" class="btn-start-plan btn-create-trigger">직접 만들기 ▶</button>
+    </div>
+  `;
+  createCard.querySelector(".btn-create-trigger").addEventListener("click", openCustomPlanBuilder);
+  planCardsGrid.appendChild(createCard);
 }
 
 // 활성화된 통독 계획 렌더링
 function renderActivePlan() {
   const planId = state.activePlan;
-  const plan = READING_PLANS[planId];
+  const plan = getPlanById(planId);
   if (!plan) return;
 
-  const activeDay = state.planActiveDay[planId] || 1;
-  const planData = plan.generate();
+  const activeDay = Math.max(1, Math.min(plan.days, state.planActiveDay[planId] || 1));
+  const planData = getPlanSchedule(plan);
+  const startDateStr = getPlanStartDate(planId);
+  const planDates = computePlanDates(startDateStr, plan.days, plan.weekdays);
+  const todayISO = formatDateISO(new Date());
 
   activePlanTitle.textContent = plan.name;
-  activePlanDesc.textContent = plan.desc;
+  activePlanDesc.textContent = `시작일: ${startDateStr} · ${plan.desc}`;
 
   // 전체 진행도 계산
   let completedDaysCount = 0;
   for (let d = 1; d <= plan.days; d++) {
     const dayPassages = planData[d] || [];
-    const isDayDone = dayPassages.every(p => readHistory[p.book] && readHistory[p.book].includes(p.chapter));
+    const isDayDone = dayPassages.length > 0 && dayPassages.every(p => readHistory[p.book] && readHistory[p.book].includes(p.chapter));
     if (isDayDone) completedDaysCount++;
   }
 
   const progressRatio = ((completedDaysCount / plan.days) * 100).toFixed(1);
-  activePlanProgressText.textContent = `진행률: ${completedDaysCount} / ${plan.days}일 완료 (${progressRatio}%) | 현재 Day ${activeDay}`;
+  activePlanProgressText.textContent = `진행률: ${completedDaysCount} / ${plan.days}일 완료 (${progressRatio}%) · 현재 Day ${activeDay}`;
   activePlanBarFill.style.width = `${progressRatio}%`;
 
   activePlanDaysList.innerHTML = "";
-  
-  // 일차별 리스트 생성
+  const frag = document.createDocumentFragment();
+  let activeRowEl = null;
+
   for (let d = 1; d <= plan.days; d++) {
     const dayPassages = planData[d] || [];
-    const isDayDone = dayPassages.every(p => readHistory[p.book] && readHistory[p.book].includes(p.chapter));
-    
+    const isDayDone = dayPassages.length > 0 && dayPassages.every(p => readHistory[p.book] && readHistory[p.book].includes(p.chapter));
+    const dateObj = planDates[d - 1];
+    const dateISO = dateObj ? formatDateISO(dateObj) : "";
+    const isToday = dateISO === todayISO;
+
     const row = document.createElement("div");
-    row.className = `plan-day-row ${d === activeDay ? 'active-day' : ''} ${isDayDone ? 'completed' : ''}`;
-    
-    const passageText = dayPassages.map(p => `${p.book} ${p.chapter}${getChapterLabel(p.book)}`).join(", ");
-    
+    row.className = `plan-day-row ${d === activeDay ? "active-day" : ""} ${isDayDone ? "completed" : ""} ${isToday ? "is-today" : ""}`;
+
+    const passageText = formatPassagesCompact(dayPassages);
+    const dateLabel = dateObj ? formatShortDateKR(dateObj) : "";
+
     row.innerHTML = `
       <div class="plan-day-left">
-        <span class="plan-day-label">Day ${d}</span>
+        <span class="plan-day-label">Day ${d} <span class="plan-day-date">${dateLabel}${isToday ? " · 오늘" : ""}</span></span>
         <span class="plan-day-passages">${passageText}</span>
       </div>
-      <span class="plan-day-status ${isDayDone ? 'completed' : 'pending'}">${isDayDone ? '완료' : '진행중'}</span>
+      <span class="plan-day-status ${isDayDone ? "completed" : "pending"}">${isDayDone ? "완료 ✓" : "진행중"}</span>
     `;
-    
+
     row.addEventListener("click", () => {
       state.planActiveDay[planId] = d;
       saveSettings();
+      if (dayPassages.length > 0) {
+        state.currentBook = dayPassages[0].book;
+        state.currentChapter = dayPassages[0].chapter;
+        saveSettings();
+        renderBible();
+      }
       renderReadingPlanTab();
       renderDailyPlanWidget();
+      closeModal(progressModal);
     });
-    
-    activePlanDaysList.appendChild(row);
-    
-    // 현재 활성화된 일차로 스크롤 이동
-    if (d === activeDay) {
-      setTimeout(() => {
-        row.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      }, 50);
-    }
+
+    if (d === activeDay) activeRowEl = row;
+    frag.appendChild(row);
+  }
+
+  activePlanDaysList.appendChild(frag);
+  if (activeRowEl) {
+    setTimeout(() => {
+      activeRowEl.scrollIntoView({ behavior: "auto", block: "center" });
+    }, 60);
   }
 }
 
@@ -3022,89 +3325,132 @@ function renderDailyPlanWidget() {
     dailyPlanWidget.classList.add("hidden");
     return;
   }
-  
+
   const planId = state.activePlan;
-  const plan = READING_PLANS[planId];
+  const plan = getPlanById(planId);
   if (!plan) {
     dailyPlanWidget.classList.add("hidden");
     return;
   }
-  
-  const activeDay = state.planActiveDay[planId] || 1;
-  const planData = plan.generate();
+
+  const activeDay = Math.max(1, Math.min(plan.days, state.planActiveDay[planId] || 1));
+  const planData = getPlanSchedule(plan);
   const passages = planData[activeDay] || [];
-  
-  widgetDayNum.textContent = activeDay;
+  const startDateStr = getPlanStartDate(planId);
+  const planDates = computePlanDates(startDateStr, plan.days, plan.weekdays);
+  const dateObj = planDates[activeDay - 1];
+
+  const widgetPlanName = document.getElementById("widgetPlanName");
+  const widgetDateText = document.getElementById("widgetDateText");
+  if (widgetPlanName) widgetPlanName.textContent = plan.badge || "통독";
+  if (widgetDayNum) widgetDayNum.textContent = activeDay;
+  if (widgetDateText) widgetDateText.textContent = dateObj ? `(${formatShortDateKR(dateObj)})` : "";
+
   widgetPassageList.innerHTML = "";
-  
   let completedCount = 0;
-  
+
   passages.forEach(passage => {
     const isCompleted = readHistory[passage.book] && readHistory[passage.book].includes(passage.chapter);
     if (isCompleted) completedCount++;
-    
+    const isCurrent = state.currentBook === passage.book && state.currentChapter === passage.chapter;
+
     const link = document.createElement("button");
-    link.className = `widget-passage-link ${isCompleted ? 'completed' : ''}`;
-    link.innerHTML = `${passage.book} ${passage.chapter}${getChapterLabel(passage.book)} ${isCompleted ? '✓' : ''}`;
-    
+    link.type = "button";
+    link.className = `widget-passage-link ${isCompleted ? "completed" : ""} ${isCurrent ? "current" : ""}`;
+    link.innerHTML = `${passage.book} ${passage.chapter}${getChapterLabel(passage.book)} ${isCompleted ? "✓" : ""}`;
+
     link.addEventListener("click", () => {
       state.currentBook = passage.book;
       state.currentChapter = passage.chapter;
       saveSettings();
       renderBible();
     });
-    
+
     widgetPassageList.appendChild(link);
   });
-  
-  widgetProgressText.textContent = `${completedCount} / ${passages.length} 완료`;
-  
-  // 오늘의 분량을 모두 통독했을 때만 다음 일차로 넘어가기 버튼 활성화
+
+  widgetProgressText.textContent = `${completedCount}/${passages.length} 완료`;
+
   if (completedCount === passages.length && passages.length > 0) {
     widgetActionArea.classList.remove("hidden");
   } else {
     widgetActionArea.classList.add("hidden");
   }
-  
-  if (dailyPlanWidget) dailyPlanWidget.classList.remove("hidden");
+
+  dailyPlanWidget.classList.remove("hidden");
 }
 
 // 계획 도전하기 시작
-function startPlan(planId) {
+function startPlan(planId, startDateStr) {
+  const plan = getPlanById(planId);
+  if (!plan) return;
   state.activePlan = planId;
-  state.planActiveDay[planId] = 1;
+  if (!state.planStartDates) state.planStartDates = {};
+  state.planStartDates[planId] = startDateStr || getPlanStartDate(planId);
+  if (!state.planActiveDay[planId]) {
+    state.planActiveDay[planId] = 1;
+  }
   saveSettings();
+
+  // 시작 일차의 첫 장으로 이동
+  const planData = getPlanSchedule(plan);
+  const firstPassages = planData[state.planActiveDay[planId]] || [];
+  if (firstPassages.length > 0) {
+    state.currentBook = firstPassages[0].book;
+    state.currentChapter = firstPassages[0].chapter;
+    saveSettings();
+    renderBible();
+  }
+
   renderReadingPlanTab();
   renderDailyPlanWidget();
-  showToast(`${READING_PLANS[planId].name} 통독을 시작합니다!`);
+  showToast(`${plan.name} 시작!`);
 }
 
-// 계획 중단
+// 계획 변경/중단
 function quitActivePlan() {
-  if (confirm("정말로 현재 진행 중인 통독 계획을 중단하시겠습니까?\n(읽기 기록은 보존되지만 계획 진행 단계는 초기화됩니다.)")) {
+  if (confirm("다른 통독 계획으로 변경하시겠습니까?\n(지금까지 체크한 성경 읽기 기록은 그대로 보존됩니다.)")) {
     state.activePlan = null;
     saveSettings();
     renderReadingPlanTab();
     renderDailyPlanWidget();
-    showToast("통독 계획을 중단했습니다.");
+    showToast("통독 계획 선택 화면으로 돌아갑니다.");
   }
+}
+
+// 위젯에서 이전/다음 일차 이동
+function stepPlanDay(delta) {
+  const planId = state.activePlan;
+  const plan = getPlanById(planId);
+  if (!plan) return;
+  const cur = state.planActiveDay[planId] || 1;
+  const next = Math.max(1, Math.min(plan.days, cur + delta));
+  if (next === cur) return;
+  state.planActiveDay[planId] = next;
+  saveSettings();
+  const planData = getPlanSchedule(plan);
+  const passages = planData[next] || [];
+  if (passages.length > 0) {
+    state.currentBook = passages[0].book;
+    state.currentChapter = passages[0].chapter;
+    saveSettings();
+    renderBible();
+  }
+  renderDailyPlanWidget();
+  if (progressModal && progressModal.classList.contains("active")) renderReadingPlanTab();
 }
 
 // 다음 일차로 넘어가기
 function advancePlanDay() {
   const planId = state.activePlan;
-  const plan = READING_PLANS[planId];
+  const plan = getPlanById(planId);
   if (!plan) return;
-  
+
   const activeDay = state.planActiveDay[planId] || 1;
   if (activeDay < plan.days) {
     state.planActiveDay[planId] = activeDay + 1;
     saveSettings();
-    renderDailyPlanWidget();
-    renderReadingPlanTab();
-    
-    // 다음 일차의 첫 번째 성경으로 자동 화면 이동
-    const planData = plan.generate();
+    const planData = getPlanSchedule(plan);
     const nextPassages = planData[activeDay + 1] || [];
     if (nextPassages.length > 0) {
       state.currentBook = nextPassages[0].book;
@@ -3112,11 +3458,375 @@ function advancePlanDay() {
       saveSettings();
       renderBible();
     }
-    
-    showToast(`Day ${activeDay + 1} 일차 통독을 시작합니다!`);
+    renderDailyPlanWidget();
+    renderReadingPlanTab();
+    showToast(`Day ${activeDay + 1} 통독을 시작합니다!`);
   } else {
-    showToast("축하합니다! 해당 계획의 모든 성경 통독 과정을 완료하셨습니다! 🎉");
+    showToast("축하합니다! 모든 성경 통독 계획을 완주하셨습니다! 🎉");
   }
+}
+
+// 오늘 날짜에 해당하는 일차로 점프
+function jumpToTodayInActivePlan() {
+  const planId = state.activePlan;
+  const plan = getPlanById(planId);
+  if (!plan) return;
+  const startDateStr = getPlanStartDate(planId);
+  const planDates = computePlanDates(startDateStr, plan.days, plan.weekdays);
+  const today = new Date();
+  const todayTime = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+
+  let targetDay = 1;
+  for (let i = 0; i < planDates.length; i++) {
+    if (planDates[i].getTime() <= todayTime) {
+      targetDay = i + 1;
+    } else {
+      break;
+    }
+  }
+  state.planActiveDay[planId] = targetDay;
+  saveSettings();
+  const planData = getPlanSchedule(plan);
+  const passages = planData[targetDay] || [];
+  if (passages.length > 0) {
+    state.currentBook = passages[0].book;
+    state.currentChapter = passages[0].chapter;
+    saveSettings();
+    renderBible();
+  }
+  renderReadingPlanTab();
+  renderDailyPlanWidget();
+  showToast(`오늘 날짜 기준 Day ${targetDay}로 이동했습니다.`);
+}
+
+// 밀린 일정 재조정: 현재 activeDay가 오늘 날짜가 되도록 시작일 재계산
+function catchUpActivePlanToToday() {
+  const planId = state.activePlan;
+  const plan = getPlanById(planId);
+  if (!plan) return;
+  const activeDay = state.planActiveDay[planId] || 1;
+  if (!confirm(`현재 진행 중인 Day ${activeDay}을 오늘 날짜에 맞추어 일정을 다시 정렬할까요?`)) return;
+
+  const allowed = new Set((plan.weekdays && plan.weekdays.length > 0) ? plan.weekdays : [0, 1, 2, 3, 4, 5, 6]);
+  const cur = new Date();
+  const target = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate());
+  let stepsBack = activeDay - 1;
+  let guard = 0;
+  while (stepsBack > 0 && guard < 5000) {
+    target.setDate(target.getDate() - 1);
+    if (allowed.has(target.getDay())) {
+      stepsBack--;
+    }
+    guard++;
+  }
+  if (!state.planStartDates) state.planStartDates = {};
+  state.planStartDates[planId] = formatDateISO(target);
+  const custom = customPlans.find(p => p.id === planId);
+  if (custom) {
+    custom.startDate = state.planStartDates[planId];
+    saveCustomPlans();
+  }
+  saveSettings();
+  renderReadingPlanTab();
+  renderDailyPlanWidget();
+  showToast(`Day ${activeDay}이 오늘 날짜로 맞춰졌습니다!`);
+}
+
+function deleteCustomPlan(planId) {
+  const target = customPlans.find(p => p.id === planId);
+  if (!target) return;
+  if (!confirm(`'${target.name}' 통독 계획을 삭제할까요?`)) return;
+  customPlans = customPlans.filter(p => p.id !== planId);
+  delete planScheduleCache[planId];
+  if (state.activePlan === planId) {
+    state.activePlan = null;
+    saveSettings();
+  }
+  saveCustomPlans();
+  renderReadingPlanTab();
+  renderDailyPlanWidget();
+  showToast("직접 만든 통독 계획을 삭제했습니다.");
+}
+
+// ==========================================
+// ✏️ 직접 만들기 (커스텀 통독 계획 빌더)
+// ==========================================
+let customBuilderState = {
+  scope: "ALL",
+  selectedBooks: BIBLE_METADATA.map(b => b.name),
+  durationMode: "DAYS", // "DAYS" | "CHAPTERS"
+  weekdays: [0, 1, 2, 3, 4, 5, 6]
+};
+
+const SCOPE_BOOK_PRESETS = {
+  ALL: () => BIBLE_METADATA.map(b => b.name),
+  OT: () => BIBLE_METADATA.filter(b => b.type === "OT").map(b => b.name),
+  NT: () => BIBLE_METADATA.filter(b => b.type === "NT").map(b => b.name),
+  GOSPELS: () => ["마태복음", "마가복음", "누가복음", "요한복음"],
+  POETIC: () => ["욥기", "시편", "잠언", "전도서", "아가"],
+  PAUL: () => ["로마서", "고린도전서", "고린도후서", "갈라디아서", "에베소서", "빌립보서", "골로새서", "데살로니가전서", "데살로니가후서", "디모데전서", "디모데후서", "디도서", "빌레몬서"]
+};
+
+function setupCustomPlanBuilder() {
+  const btnOpen = document.getElementById("btnOpenCustomBuilder");
+  const btnBack = document.getElementById("btnBackToPlanList");
+  const btnSave = document.getElementById("btnSaveCustomPlan");
+  const startDateInput = document.getElementById("planStartDateInput");
+
+  if (startDateInput) {
+    startDateInput.value = getDefaultStartDateStr();
+    startDateInput.addEventListener("change", () => {
+      startDateInput.dataset.userEdited = "1";
+    });
+  }
+
+  if (btnOpen) btnOpen.addEventListener("click", openCustomPlanBuilder);
+  if (btnBack) btnBack.addEventListener("click", () => {
+    const builderEl = document.getElementById("customPlanBuilderContainer");
+    if (builderEl) builderEl.classList.add("hidden");
+    planSelectionContainer.classList.remove("hidden");
+  });
+
+  // 범위 프리셋 버튼
+  document.querySelectorAll("#customScopePresets .custom-chip").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#customScopePresets .custom-chip").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      const scope = btn.dataset.scope;
+      customBuilderState.scope = scope;
+      const pickerWrap = document.getElementById("customBooksPickerWrap");
+      if (scope === "MANUAL") {
+        if (pickerWrap) pickerWrap.classList.remove("hidden");
+        renderCustomBooksGrid();
+      } else {
+        if (pickerWrap) pickerWrap.classList.add("hidden");
+        customBuilderState.selectedBooks = SCOPE_BOOK_PRESETS[scope]();
+      }
+      updateCustomPlanPreview();
+    });
+  });
+
+  // 직접 권 선택 퀵 버튼
+  const btnAllOT = document.getElementById("btnSelectAllOT");
+  const btnAllNT = document.getElementById("btnSelectAllNT");
+  const btnClear = document.getElementById("btnClearBooks");
+  if (btnAllOT) btnAllOT.addEventListener("click", () => {
+    const ot = SCOPE_BOOK_PRESETS.OT();
+    const set = new Set([...customBuilderState.selectedBooks, ...ot]);
+    customBuilderState.selectedBooks = BIBLE_METADATA.map(b => b.name).filter(n => set.has(n));
+    renderCustomBooksGrid();
+    updateCustomPlanPreview();
+  });
+  if (btnAllNT) btnAllNT.addEventListener("click", () => {
+    const nt = SCOPE_BOOK_PRESETS.NT();
+    const set = new Set([...customBuilderState.selectedBooks, ...nt]);
+    customBuilderState.selectedBooks = BIBLE_METADATA.map(b => b.name).filter(n => set.has(n));
+    renderCustomBooksGrid();
+    updateCustomPlanPreview();
+  });
+  if (btnClear) btnClear.addEventListener("click", () => {
+    customBuilderState.selectedBooks = [];
+    renderCustomBooksGrid();
+    updateCustomPlanPreview();
+  });
+
+  // 요일 프리셋 & 개별 요일 토글
+  document.querySelectorAll(".weekday-preset").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".weekday-preset").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      customBuilderState.weekdays = btn.dataset.days.split(",").map(Number);
+      syncWeekdayToggleUI();
+      updateCustomPlanPreview();
+    });
+  });
+  document.querySelectorAll("#customWeekdayToggles .weekday-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const dow = Number(btn.dataset.dow);
+      const idx = customBuilderState.weekdays.indexOf(dow);
+      if (idx === -1) {
+        customBuilderState.weekdays.push(dow);
+      } else if (customBuilderState.weekdays.length > 1) {
+        customBuilderState.weekdays.splice(idx, 1);
+      }
+      document.querySelectorAll(".weekday-preset").forEach(b => b.classList.remove("active"));
+      syncWeekdayToggleUI();
+      updateCustomPlanPreview();
+    });
+  });
+
+  // 목표 분량 모드 전환 (기간 vs 하루 장수)
+  const btnModeDays = document.getElementById("btnModeByDays");
+  const btnModeCh = document.getElementById("btnModeByChapters");
+  const panelDays = document.getElementById("customModeDaysPanel");
+  const panelCh = document.getElementById("customModeChaptersPanel");
+  if (btnModeDays && btnModeCh) {
+    btnModeDays.addEventListener("click", () => {
+      customBuilderState.durationMode = "DAYS";
+      btnModeDays.classList.add("active");
+      btnModeCh.classList.remove("active");
+      panelDays.classList.remove("hidden");
+      panelCh.classList.add("hidden");
+      updateCustomPlanPreview();
+    });
+    btnModeCh.addEventListener("click", () => {
+      customBuilderState.durationMode = "CHAPTERS";
+      btnModeCh.classList.add("active");
+      btnModeDays.classList.remove("active");
+      panelCh.classList.remove("hidden");
+      panelDays.classList.add("hidden");
+      updateCustomPlanPreview();
+    });
+  }
+
+  // 일수 / 하루장수 프리셋 및 입력
+  const inputDays = document.getElementById("customPlanDays");
+  const inputCh = document.getElementById("customPlanChPerDay");
+  const inputStart = document.getElementById("customPlanStartDate");
+
+  document.querySelectorAll(".days-preset").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".days-preset").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      if (inputDays) inputDays.value = btn.dataset.val;
+      updateCustomPlanPreview();
+    });
+  });
+  document.querySelectorAll(".ch-preset").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".ch-preset").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      if (inputCh) inputCh.value = btn.dataset.val;
+      updateCustomPlanPreview();
+    });
+  });
+  if (inputDays) inputDays.addEventListener("input", updateCustomPlanPreview);
+  if (inputCh) inputCh.addEventListener("input", updateCustomPlanPreview);
+  if (inputStart) inputStart.addEventListener("change", updateCustomPlanPreview);
+
+  if (btnSave) btnSave.addEventListener("click", saveAndStartCustomPlan);
+}
+
+function openCustomPlanBuilder() {
+  const builderEl = document.getElementById("customPlanBuilderContainer");
+  if (!builderEl) return;
+  planSelectionContainer.classList.add("hidden");
+  activePlanContainer.classList.add("hidden");
+  builderEl.classList.remove("hidden");
+
+  const startInput = document.getElementById("planStartDateInput");
+  const customStart = document.getElementById("customPlanStartDate");
+  if (customStart) {
+    customStart.value = (startInput && startInput.value) ? startInput.value : getDefaultStartDateStr();
+  }
+  syncWeekdayToggleUI();
+  updateCustomPlanPreview();
+}
+
+function syncWeekdayToggleUI() {
+  document.querySelectorAll("#customWeekdayToggles .weekday-btn").forEach(btn => {
+    const dow = Number(btn.dataset.dow);
+    btn.classList.toggle("active", customBuilderState.weekdays.includes(dow));
+  });
+}
+
+function renderCustomBooksGrid() {
+  const grid = document.getElementById("customBooksGrid");
+  const info = document.getElementById("customSelectedBooksInfo");
+  if (!grid) return;
+
+  const selectedSet = new Set(customBuilderState.selectedBooks);
+  const totalChapters = BIBLE_METADATA.reduce((sum, b) => sum + (selectedSet.has(b.name) ? b.chapters : 0), 0);
+  if (info) info.textContent = `선택: ${selectedSet.size}권 (${totalChapters}장)`;
+
+  grid.innerHTML = "";
+  BIBLE_METADATA.forEach(b => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = `custom-book-chip ${selectedSet.has(b.name) ? "active" : ""} ${b.type === "NT" ? "is-nt" : ""}`;
+    chip.textContent = b.name;
+    chip.addEventListener("click", () => {
+      if (selectedSet.has(b.name)) {
+        selectedSet.delete(b.name);
+      } else {
+        selectedSet.add(b.name);
+      }
+      customBuilderState.selectedBooks = BIBLE_METADATA.map(x => x.name).filter(n => selectedSet.has(n));
+      renderCustomBooksGrid();
+      updateCustomPlanPreview();
+    });
+    grid.appendChild(chip);
+  });
+}
+
+function calculateCustomPlanMetrics() {
+  const selectedSet = new Set(customBuilderState.selectedBooks);
+  const totalChapters = BIBLE_METADATA.reduce((sum, b) => sum + (selectedSet.has(b.name) ? b.chapters : 0), 0);
+  const inputDays = document.getElementById("customPlanDays");
+  const inputCh = document.getElementById("customPlanChPerDay");
+  const inputStart = document.getElementById("customPlanStartDate");
+
+  let days = 1;
+  if (customBuilderState.durationMode === "DAYS") {
+    days = Math.max(1, Math.min(totalChapters || 1, parseInt(inputDays?.value || "365", 10) || 1));
+  } else {
+    const chPerDay = Math.max(1, parseInt(inputCh?.value || "3", 10) || 1);
+    days = Math.max(1, Math.ceil(totalChapters / chPerDay));
+  }
+  const avgPerDay = totalChapters > 0 ? (totalChapters / days).toFixed(1) : "0.0";
+  const startDate = (inputStart && inputStart.value) ? inputStart.value : getDefaultStartDateStr();
+  const dates = computePlanDates(startDate, days, customBuilderState.weekdays);
+  const endDateStr = dates.length > 0 ? formatDateISO(dates[dates.length - 1]) : startDate;
+
+  return {
+    bookCount: selectedSet.size,
+    totalChapters,
+    days,
+    avgPerDay,
+    startDate,
+    endDateStr
+  };
+}
+
+function updateCustomPlanPreview() {
+  const preview = document.getElementById("customPlanPreview");
+  if (!preview) return;
+  const m = calculateCustomPlanMetrics();
+  if (m.totalChapters === 0) {
+    preview.innerHTML = `<span style="color:#dc3545;font-weight:bold;">⚠️ 최소 1권 이상의 성경을 선택해 주세요.</span>`;
+    return;
+  }
+  preview.innerHTML = `
+    <div class="preview-main">📖 <strong>${m.bookCount}권 (${m.totalChapters}장)</strong> · <strong>${m.days}일</strong> 코스</div>
+    <div class="preview-sub">하루 평균 <strong>${m.avgPerDay}장</strong> · ${formatWeekdaysSummary(customBuilderState.weekdays)} · 완독 예정일 <strong>${m.endDateStr}</strong></div>
+  `;
+}
+
+function saveAndStartCustomPlan() {
+  const m = calculateCustomPlanMetrics();
+  if (m.totalChapters === 0) {
+    showToast("최소 1권 이상의 성경을 선택해 주세요.");
+    return;
+  }
+  const nameInput = document.getElementById("customPlanName");
+  const rawName = (nameInput?.value || "").trim();
+  const defaultName = `나만의 통독 (${m.bookCount}권 · ${m.days}일)`;
+  const planName = rawName || defaultName;
+
+  const newPlan = {
+    id: `CUSTOM_${Date.now()}`,
+    name: planName,
+    books: [...customBuilderState.selectedBooks],
+    totalChapters: m.totalChapters,
+    days: m.days,
+    startDate: m.startDate,
+    weekdays: [...customBuilderState.weekdays]
+  };
+
+  customPlans.unshift(newPlan);
+  saveCustomPlans();
+  if (nameInput) nameInput.value = "";
+  startPlan(newPlan.id, newPlan.startDate);
 }
 
 // ==========================================
