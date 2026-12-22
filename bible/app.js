@@ -2672,7 +2672,11 @@ function escapeRegex(string) {
 
 function openProgressModal() {
   progressModal.classList.add("active");
-  renderProgressBoard();
+  if (typeof switchProgressModalTab === "function") {
+    switchProgressModalTab("board");
+  } else {
+    renderProgressBoard();
+  }
 }
 
 function renderProgressBoard() {
@@ -3133,7 +3137,8 @@ function switchProgressModalTab(mode) {
 
 function openReadingPlanModal() {
   if (!progressModal) return;
-  openModal(progressModal);
+  if (typeof stopTTS === "function") stopTTS();
+  progressModal.classList.add("active");
   switchProgressModalTab("plan");
 }
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'livingbreath-walk-v19-20261222-1';
+const CACHE_NAME = 'livingbreath-walk-v20-20261222-2';
 const ASSETS = [
   './',
   './index.html',
