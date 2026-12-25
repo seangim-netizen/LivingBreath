@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>2027 성경통독표 (1/1 ~ 8/31 · 243일 절수균등 1독)</title>
+  <link rel="icon" type="image/png" href="app_logo.png">
+  <style>
+    :root {
+      --bg: #fbf6ef;
+      --card: #ffffff;
+      --text: #2c241b;
+      --sub: #6b5d4f;
+      --border: #e5dacb;
+      --accent: #10b981;
+      --accent-dark: #059669;
+      --today-bg: #ecfdf5;
+      --done-bg: #f4faf7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .wrap {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 16px 14px 40px;
+    }
+    .header-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    }
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    h1 {
+      margin: 0 0 4px 0;
+      font-size: 1.25rem;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      margin: 0;
+      font-size: 0.85rem;
+      color: var(--sub);
+    }
+    .actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      padding: 7px 12px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--card);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .progress-wrap {
+      margin-top: 12px;
+    }
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .progress-bar-bg {
+      height: 10px;
+      background: #ece3d7;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: var(--accent);
+      width: 0%;
+      transition: width 0.25s ease;
+    }
+    .month-tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      margin-bottom: 12px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .month-tab {
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--card);
+      color: var(--sub);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .month-tab.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .table-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    thead th {
+      background: #f3ece1;
+      color: var(--text);
+      font-weight: 700;
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    tbody td {
+      padding: 9px 8px;
+      border-bottom: 1px solid #f0e7da;
+      text-align: center;
+    }
+    tbody tr.is-done {
+      background: var(--done-bg);
+    }
+    tbody tr.is-today {
+      background: var(--today-bg);
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+    .col-range {
+      text-align: left !important;
+      font-weight: 700;
+    }
+    .range-link {
+      color: var(--text);
+      text-decoration: none;
+    }
+    .range-link:hover {
+      color: var(--accent-dark);
+      text-decoration: underline;
+    }
+    .dow-sun { color: #dc2626; font-weight: 700; }
+    .dow-sat { color: #2563eb; font-weight: 700; }
+    .chk-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: 1.5px solid #c9bba9;
+      background: #fff;
+      font-size: 1rem;
+      font-weight: 900;
+      color: transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .chk-btn.checked {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .badge-ot {
+      font-size: 0.72rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #fef3c7;
+      color: #92400e;
+      font-weight: 700;
+      margin-left: 4px;
+    }
+    .badge-nt {
+      font-size: 0.72rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #dbeafe;
+      color: #1e40af;
+      font-weight: 700;
+      margin-left: 4px;
+    }
+    @media (max-width: 600px) {
+      .wrap { padding: 10px 8px 32px; }
+      table { font-size: 0.8rem; }
+      thead th, tbody td { padding: 8px 4px; }
+      .col-day { display: none; }
+    }
+    @media print {
+      body { background: #fff; }
+      .wrap { max-width: 100%; padding: 0; }
+      .actions, .month-tabs, .no-print { display: none !important; }
+      .header-card, .table-card { border: none; box-shadow: none; }
+      thead th { position: static; background: #eee; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      tbody td { padding: 4px 6px; font-size: 10pt; }
+      .chk-btn { width: 14px; height: 14px; font-size: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header-card">
+      <div class="header-top">
+        <div>
+          <h1>📖 2027 성경통독표 (1월 1일 ~ 8월 31일)</h1>
+          <p class="subtitle">243일 절수균등 1독 · 상반기(1~6월) 구약 929장 · 하반기(7~8월) 신약 260장 · 매일 약 120~140절</p>
+        </div>
+        <div class="actions">
+          <a href="index.html" class="btn btn-primary">📖 바이블앱 열기</a>
+          <button type="button" id="btnJumpToday" class="btn">📅 오늘로</button>
+          <button type="button" id="btnDownloadCsv" class="btn">📥 엑셀(CSV)</button>
+          <button type="button" id="btnPrint" class="btn">🖨️ 인쇄/PDF</button>
+        </div>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-meta">
+          <span id="summaryText">완료: 0 / 243일 (0.0%)</span>
+          <span id="chapterSummaryText">0 / 1,189장</span>
+        </div>
+        <div class="progress-bar-bg">
+          <div id="progressFill" class="progress-bar-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="month-tabs" id="monthTabs">
+      <button type="button" class="month-tab active" data-month="ALL">전체 (243일)</button>
+      <button type="button" class="month-tab" data-month="1">1월</button>
+      <button type="button" class="month-tab" data-month="2">2월</button>
+      <button type="button" class="month-tab" data-month="3">3월</button>
+      <button type="button" class="month-tab" data-month="4">4월</button>
+      <button type="button" class="month-tab" data-month="5">5월</button>
+      <button type="button" class="month-tab" data-month="6">6월</button>
+      <button type="button" class="month-tab" data-month="7">7월 (신약)</button>
+      <button type="button" class="month-tab" data-month="8">8월</button>
+    </div>
+
+    <div class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th class="col-day" style="width:52px;">일차</th>
+            <th style="width:98px;">날짜</th>
+            <th style="width:42px;">요일</th>
+            <th class="col-range">읽을 범위 (클릭 시 성경 열기)</th>
+            <th style="width:54px;">장수</th>
+            <th style="width:58px;">절수</th>
+            <th style="width:56px;">완독</th>
+          </tr>
+        </thead>
+        <tbody id="planTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const BIBLE_METADATA = [
+  // 구약성경 (1~39)
+  { id: 1, name: "창세기", type: "OT", chapters: 50 },
+  { id: 2, name: "출애굽기", type: "OT", chapters: 40 },
+  { id: 3, name: "레위기", type: "OT", chapters: 27 },
+  { id: 4, name: "민수기", type: "OT", chapters: 36 },
+  { id: 5, name: "신명기", type: "OT", chapters: 34 },
+  { id: 6, name: "여호수아", type: "OT", chapters: 24 },
+  { id: 7, name: "사사기", type: "OT", chapters: 21 },
+  { id: 8, name: "룻기", type: "OT", chapters: 4 },
+  { id: 9, name: "사무엘상", type: "OT", chapters: 31 },
+  { id: 10, name: "사무엘하", type: "OT", chapters: 24 },
+  { id: 11, name: "열왕기상", type: "OT", chapters: 22 },
+  { id: 12, name: "열왕기하", type: "OT", chapters: 25 },
+  { id: 13, name: "역대상", type: "OT", chapters: 29 },
+  { id: 14, name: "역대하", type: "OT", chapters: 36 },
+  { id: 15, name: "에스라", type: "OT", chapters: 10 },
+  { id: 16, name: "느헤미야", type: "OT", chapters: 13 },
+  { id: 17, name: "에스더", type: "OT", chapters: 10 },
+  { id: 18, name: "욥기", type: "OT", chapters: 42 },
+  { id: 19, name: "시편", type: "OT", chapters: 150 },
+  { id: 20, name: "잠언", type: "OT", chapters: 31 },
+  { id: 21, name: "전도서", type: "OT", chapters: 12 },
+  { id: 22, name: "아가", type: "OT", chapters: 8 },
+  { id: 23, name: "이사야", type: "OT", chapters: 66 },
+  { id: 24, name: "예레미야", type: "OT", chapters: 52 },
+  { id: 25, name: "예레미야애가", type: "OT", chapters: 5 },
+  { id: 26, name: "에스겔", type: "OT", chapters: 48 },
+  { id: 27, name: "다니엘", type: "OT", chapters: 12 },
+  { id: 28, name: "호세아", type: "OT", chapters: 14 },
+  { id: 29, name: "요엘", type: "OT", chapters: 3 },
+  { id: 30, name: "아모스", type: "OT", chapters: 9 },
+  { id: 31, name: "오바디야", type: "OT", chapters: 1 },
+  { id: 32, name: "요나", type: "OT", chapters: 4 },
+  { id: 33, name: "미가", type: "OT", chapters: 7 },
+  { id: 34, name: "나훔", type: "OT", chapters: 3 },
+  { id: 35, name: "하박국", type: "OT", chapters: 3 },
+  { id: 36, name: "스바냐", type: "OT", chapters: 3 },
+  { id: 37, name: "학개", type: "OT", chapters: 2 },
+  { id: 38, name: "스가랴", type: "OT", chapters: 14 },
+  { id: 39, name: "말라기", type: "OT", chapters: 4 },
+  
+  // 신약성경 (40~66)
+  { id: 40, name: "마태복음", type: "NT", chapters: 28 },
+  { id: 41, name: "마가복음", type: "NT", chapters: 16 },
+  { id: 42, name: "누가복음", type: "NT", chapters: 24 },
+  { id: 43, name: "요한복음", type: "NT", chapters: 21 },
+  { id: 44, name: "사도행전", type: "NT", chapters: 28 },
+  { id: 45, name: "로마서", type: "NT", chapters: 16 },
+  { id: 46, name: "고린도전서", type: "NT", chapters: 16 },
+  { id: 47, name: "고린도후서", type: "NT", chapters: 13 },
+  { id: 48, name: "갈라디아서", type: "NT", chapters: 6 },
+  { id: 49, name: "에베소서", type: "NT", chapters: 6 },
+  { id: 50, name: "빌립보서", type: "NT", chapters: 4 },
+  { id: 51, name: "골로새서", type: "NT", chapters: 4 },
+  { id: 52, name: "데살로니가전서", type: "NT", chapters: 5 },
+  { id: 53, name: "데살로니가후서", type: "NT", chapters: 3 },
+  { id: 54, name: "디모데전서", type: "NT", chapters: 6 },
+  { id: 55, name: "디모데후서", type: "NT", chapters: 4 },
+  { id: 56, name: "디도서", type: "NT", chapters: 3 },
+  { id: 57, name: "빌레몬서", type: "NT", chapters: 1 },
+  { id: 58, name: "히브리서", type: "NT", chapters: 13 },
+  { id: 59, name: "야고보서", type: "NT", chapters: 5 },
+  { id: 60, name: "베드로전서", type: "NT", chapters: 5 },
+  { id: 61, name: "베드로후서", type: "NT", chapters: 3 },
+  { id: 62, name: "요한1서", type: "NT", chapters: 5 },
+  { id: 63, name: "요한2서", type: "NT", chapters: 1 },
+  { id: 64, name: "요한3서", type: "NT", chapters: 1 },
+  { id: 65, name: "유다서", type: "NT", chapters: 1 },
+  { id: 66, name: "요한계시록", type: "NT", chapters: 22 }
+];
+    const PLAN_ROWS = [[0, 4, 138, "창 1~5장"], [5, 9, 129, "창 6~10장"], [10, 15, 131, "창 11~16장"], [16, 19, 116, "창 17~20장"], [20, 23, 145, "창 21~24장"], [24, 27, 137, "창 25~28장"], [28, 30, 133, "창 29~31장"], [31, 34, 112, "창 32~35장"], [35, 38, 132, "창 36~39장"], [39, 41, 118, "창 40~42장"], [42, 45, 130, "창 43~46장"], [46, 50, 134, "창 47장 ~ 출 1장"], [51, 55, 131, "출 2~6장"], [56, 59, 121, "출 7~10장"], [60, 63, 114, "출 11~14장"], [64, 68, 131, "출 15~19장"], [69, 72, 126, "출 20~23장"], [73, 76, 116, "출 24~27장"], [77, 79, 127, "출 28~30장"], [80, 83, 111, "출 31~34장"], [84, 87, 133, "출 35~38장"], [88, 92, 131, "출 39장 ~ 레 3장"], [93, 96, 122, "레 4~7장"], [97, 100, 127, "레 8~11장"], [101, 103, 124, "레 12~14장"], [104, 108, 150, "레 15~19장"], [109, 112, 128, "레 20~23장"], [113, 115, 124, "레 24~26장"], [116, 118, 122, "레 27장 ~ 민 2장"], [119, 121, 131, "민 3~5장"], [122, 123, 116, "민 6~7장"], [124, 127, 120, "민 8~11장"], [128, 131, 135, "민 12~15장"], [132, 135, 117, "민 16~19장"], [136, 139, 135, "민 20~23장"], [140, 143, 131, "민 24~27장"], [144, 147, 141, "민 28~31장"], [148, 150, 127, "민 32~34장"], [151, 154, 130, "민 35장 ~ 신 2장"], [155, 158, 136, "신 3~6장"], [159, 163, 129, "신 7~11장"], [164, 168, 124, "신 12~16장"], [169, 174, 136, "신 17~22장"], [175, 179, 111, "신 23~27장"], [180, 182, 117, "신 28~30장"], [183, 187, 141, "신 31장 ~ 수 1장"], [188, 193, 133, "수 2~7장"], [194, 197, 128, "수 8~11장"], [198, 201, 135, "수 12~15장"], [202, 206, 116, "수 16~20장"], [207, 210, 128, "수 21~24장"], [211, 214, 114, "삿 1~4장"], [215, 218, 131, "삿 5~8장"], [219, 222, 130, "삿 9~12장"], [223, 228, 140, "삿 13~18장"], [229, 232, 125, "삿 19장 ~ 룻 1장"], [233, 237, 127, "룻 2장 ~ 삼상 2장"], [238, 244, 142, "삼상 3~9장"], [245, 249, 142, "삼상 10~14장"], [250, 252, 116, "삼상 15~17장"], [253, 257, 134, "삼상 18~22장"], [258, 261, 120, "삼상 23~26장"], [262, 267, 119, "삼상 27장 ~ 삼하 1장"], [268, 272, 131, "삼하 2~6장"], [273, 278, 137, "삼하 7~12장"], [279, 282, 132, "삼하 13~16장"], [283, 286, 131, "삼하 17~20장"], [287, 290, 137, "삼하 21~24장"], [291, 293, 127, "왕상 1~3장"], [294, 297, 141, "왕상 4~7장"], [298, 300, 123, "왕상 8~10장"], [301, 303, 110, "왕상 11~13장"], [304, 307, 123, "왕상 14~17장"], [308, 311, 139, "왕상 18~21장"], [312, 315, 123, "왕상 22장 ~ 왕하 3장"], [316, 319, 124, "왕하 4~7장"], [320, 323, 123, "왕하 8~11장"], [324, 328, 133, "왕하 12~16장"], [329, 332, 136, "왕하 17~20장"], [333, 337, 133, "왕하 21~25장"], [338, 340, 133, "대상 1~3장"], [341, 343, 150, "대상 4~6장"], [344, 346, 124, "대상 7~9장"], [347, 350, 115, "대상 10~13장"], [351, 354, 116, "대상 14~17장"], [355, 360, 125, "대상 18~23장"], [361, 364, 128, "대상 24~27장"], [365, 370, 125, "대상 28장 ~ 대하 4장"], [371, 375, 127, "대하 5~9장"], [376, 382, 128, "대하 10~16장"], [383, 387, 121, "대하 17~21장"], [388, 393, 120, "대하 22~27장"], [394, 397, 111, "대하 28~31장"], [398, 401, 118, "대하 32~35장"], [402, 405, 117, "대하 36장 ~ 스 3장"], [406, 410, 127, "스 4~8장"], [411, 415, 122, "스 9장 ~ 느 3장"], [416, 419, 134, "느 4~7장"], [420, 423, 131, "느 8~11장"], [424, 427, 123, "느 12장 ~ 에 2장"], [428, 435, 122, "에 3~10장"], [436, 441, 139, "욥 1~6장"], [442, 446, 120, "욥 7~11장"], [447, 451, 132, "욥 12~16장"], [452, 456, 129, "욥 17~21장"], [457, 462, 115, "욥 22~27장"], [463, 466, 124, "욥 28~31장"], [467, 470, 108, "욥 32~35장"], [471, 474, 128, "욥 36~39장"], [475, 483, 131, "욥 40장 ~ 시 6편"], [484, 494, 123, "시 7~17편"], [495, 500, 123, "시 18~23편"], [501, 509, 125, "시 24~32편"], [510, 514, 124, "시 33~37편"], [515, 522, 124, "시 38~45편"], [523, 531, 118, "시 46~54편"], [532, 540, 118, "시 55~63편"], [541, 547, 126, "시 64~70편"], [548, 554, 137, "시 71~77편"], [555, 559, 128, "시 78~82편"], [560, 566, 137, "시 83~89편"], [567, 577, 135, "시 90~100편"], [578, 582, 138, "시 101~105편"], [583, 586, 135, "시 106~109편"], [587, 595, 112, "시 110~118편"], [596, 596, 176, "시 119편"], [597, 611, 101, "시 120~134편"], [612, 620, 130, "시 135~143편"], [621, 628, 128, "시 144편 ~ 잠 1장"], [629, 633, 142, "잠 2~6장"], [634, 638, 144, "잠 7~11장"], [639, 642, 121, "잠 12~15장"], [643, 647, 144, "잠 16~20장"], [648, 651, 129, "잠 21~24장"], [652, 656, 138, "잠 25~29장"], [657, 661, 130, "잠 30장 ~ 전 3장"], [662, 668, 132, "전 4~10장"], [669, 677, 127, "전 11장 ~ 아 7장"], [678, 683, 129, "아 8장 ~ 사 5장"], [684, 689, 131, "사 6~11장"], [690, 697, 129, "사 12~19장"], [698, 704, 122, "사 20~26장"], [705, 710, 128, "사 27~32장"], [711, 716, 133, "사 33~38장"], [717, 721, 121, "사 39~43장"], [722, 727, 129, "사 44~49장"], [728, 735, 124, "사 50~57장"], [736, 743, 136, "사 58~65장"], [744, 748, 136, "사 66장 ~ 렘 4장"], [749, 752, 117, "렘 5~8장"], [753, 758, 140, "렘 9~14장"], [759, 764, 125, "렘 15~20장"], [765, 769, 132, "렘 21~25장"], [770, 774, 119, "렘 26~30장"], [775, 778, 132, "렘 31~34장"], [779, 784, 134, "렘 35~40장"], [785, 791, 123, "렘 41~47장"], [792, 794, 132, "렘 48~50장"], [795, 797, 120, "렘 51장 ~ 애 1장"], [798, 801, 132, "애 2~5장"], [802, 808, 140, "겔 1~7장"], [809, 814, 127, "겔 8~13장"], [815, 818, 118, "겔 14~17장"], [819, 822, 127, "겔 18~21장"], [823, 826, 124, "겔 22~25장"], [827, 831, 130, "겔 26~30장"], [832, 836, 129, "겔 31~35장"], [837, 840, 118, "겔 36~39장"], [841, 844, 122, "겔 40~43장"], [845, 849, 138, "겔 44~48장"], [850, 853, 137, "단 1~4장"], [854, 857, 114, "단 5~8장"], [858, 862, 117, "단 9장 ~ 호 1장"], [863, 871, 135, "호 2~10장"], [872, 878, 124, "호 11장 ~ 욜 3장"], [879, 886, 131, "암 1~8장"], [887, 895, 125, "암 9장 ~ 미 3장"], [896, 903, 128, "미 4장 ~ 합 1장"], [904, 910, 130, "합 2장 ~ 학 2장"], [911, 919, 138, "슥 1~9장"], [920, 928, 128, "슥 10장 ~ 말 4장"], [929, 933, 138, "마 1~5장"], [934, 937, 135, "마 6~9장"], [938, 940, 122, "마 10~12장"], [941, 943, 133, "마 13~15장"], [944, 947, 120, "마 16~19장"], [948, 950, 126, "마 20~22장"], [951, 953, 136, "마 23~25장"], [954, 955, 141, "마 26~27장"], [956, 959, 128, "마 28장 ~ 막 3장"], [960, 962, 140, "막 4~6장"], [963, 965, 125, "막 7~9장"], [966, 968, 129, "막 10~12장"], [969, 970, 109, "막 13~14장"], [971, 973, 147, "막 15장 ~ 눅 1장"], [974, 976, 134, "눅 2~4장"], [977, 979, 138, "눅 5~7장"], [980, 981, 118, "눅 8~9장"], [982, 983, 96, "눅 10~11장"], [984, 986, 129, "눅 12~14장"], [987, 990, 143, "눅 15~18장"], [991, 993, 133, "눅 19~21장"], [994, 995, 127, "눅 22~23장"], [996, 998, 129, "눅 24장 ~ 요 2장"], [999, 1001, 137, "요 3~5장"], [1002, 1003, 124, "요 6~7장"], [1004, 1006, 142, "요 8~10장"], [1007, 1009, 145, "요 11~13장"], [1010, 1013, 117, "요 14~17장"], [1014, 1017, 138, "요 18~21장"], [1018, 1021, 136, "행 1~4장"], [1022, 1024, 117, "행 5~7장"], [1025, 1027, 131, "행 8~10장"], [1028, 1031, 135, "행 11~14장"], [1032, 1035, 143, "행 15~18장"], [1036, 1038, 119, "행 19~21장"], [1039, 1042, 119, "행 22~25장"], [1043, 1046, 139, "행 26장 ~ 롬 1장"], [1047, 1051, 129, "롬 2~6장"], [1052, 1055, 118, "롬 7~10장"], [1056, 1060, 127, "롬 11~15장"], [1061, 1066, 131, "롬 16장 ~ 고전 5장"], [1067, 1071, 133, "고전 6~10장"], [1072, 1075, 118, "고전 11~14장"], [1076, 1079, 123, "고전 15장 ~ 고후 2장"], [1080, 1085, 115, "고후 3~8장"], [1086, 1091, 125, "고후 9장 ~ 갈 1장"], [1092, 1096, 125, "갈 2~6장"], [1097, 1101, 131, "엡 1~5장"], [1102, 1106, 128, "엡 6장 ~ 빌 4장"], [1107, 1112, 125, "골 1장 ~ 살전 2장"], [1113, 1119, 126, "살전 3장 ~ 딤전 1장"], [1120, 1126, 137, "딤전 2장 ~ 딤후 2장"], [1127, 1133, 124, "딤후 3장 ~ 히 1장"], [1134, 1140, 128, "히 2~8장"], [1141, 1144, 136, "히 9~12장"], [1145, 1150, 133, "히 13장 ~ 약 5장"], [1151, 1156, 126, "벧전 1장 ~ 벧후 1장"], [1157, 1162, 124, "벧후 2장 ~ 요일 4장"], [1163, 1168, 122, "요일 5장 ~ 계 2장"], [1169, 1175, 115, "계 3~9장"], [1176, 1182, 114, "계 10~16장"], [1183, 1188, 126, "계 17~22장"]];
+    const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+    const ALL_CHAPTERS = [];
+    BIBLE_METADATA.forEach(b => {
+      for (let c = 1; c <= b.chapters; c++) ALL_CHAPTERS.push({ book: b.name, chapter: c, type: b.type });
+    });
+
+    function loadReadHistory() {
+      try {
+        const raw = localStorage.getItem("my_bible_read_history");
+        const parsed = raw ? JSON.parse(raw) : {};
+        return (parsed && typeof parsed === "object") ? parsed : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveReadHistory(hist) {
+      try {
+        localStorage.setItem("my_bible_read_history", JSON.stringify(hist));
+      } catch (e) {}
+    }
+
+    let readHistory = loadReadHistory();
+    let activeMonth = "ALL";
+
+    function getDateForIndex(idx) {
+      return new Date(2027, 0, 1 + idx);
+    }
+
+    function fmtISO(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function isDayComplete(row) {
+      for (let i = row[0]; i <= row[1]; i++) {
+        const ch = ALL_CHAPTERS[i];
+        if (!readHistory[ch.book] || !readHistory[ch.book].includes(ch.chapter)) return false;
+      }
+      return true;
+    }
+
+    function toggleDayComplete(row) {
+      const done = isDayComplete(row);
+      for (let i = row[0]; i <= row[1]; i++) {
+        const ch = ALL_CHAPTERS[i];
+        if (!readHistory[ch.book]) readHistory[ch.book] = [];
+        const pos = readHistory[ch.book].indexOf(ch.chapter);
+        if (done) {
+          if (pos !== -1) readHistory[ch.book].splice(pos, 1);
+        } else {
+          if (pos === -1) readHistory[ch.book].push(ch.chapter);
+        }
+      }
+      saveReadHistory(readHistory);
+      render();
+    }
+
+    function render() {
+      const tbody = document.getElementById("planTableBody");
+      tbody.innerHTML = "";
+      const todayISO = fmtISO(new Date());
+
+      let doneDays = 0;
+      let doneChapters = 0;
+      const countedChapters = new Set();
+
+      PLAN_ROWS.forEach((row, idx) => {
+        const done = isDayComplete(row);
+        if (done) doneDays++;
+        for (let i = row[0]; i <= row[1]; i++) {
+          const ch = ALL_CHAPTERS[i];
+          if (readHistory[ch.book] && readHistory[ch.book].includes(ch.chapter)) {
+            countedChapters.add(i);
+          }
+        }
+
+        const d = getDateForIndex(idx);
+        const m = d.getMonth() + 1;
+        if (activeMonth !== "ALL" && String(m) !== activeMonth) return;
+
+        const iso = fmtISO(d);
+        const dow = WEEKDAYS[d.getDay()];
+        const dowClass = d.getDay() === 0 ? "dow-sun" : (d.getDay() === 6 ? "dow-sat" : "");
+        const firstCh = ALL_CHAPTERS[row[0]];
+        const chCount = row[1] - row[0] + 1;
+        const isToday = iso === todayISO;
+
+        const tr = document.createElement("tr");
+        if (done) tr.classList.add("is-done");
+        if (isToday) tr.classList.add("is-today");
+        tr.dataset.iso = iso;
+
+        const href = `index.html?book=${encodeURIComponent(firstCh.book)}&chapter=${firstCh.chapter}`;
+        tr.innerHTML = `
+          <td class="col-day">${idx + 1}</td>
+          <td>${iso}</td>
+          <td class="${dowClass}">${dow}</td>
+          <td class="col-range">
+            <a class="range-link" href="${href}">${row[3]}</a>
+            ${idx === 0 ? '<span class="badge-ot">구약 시작</span>' : ''}
+            ${idx === 181 ? '<span class="badge-nt">신약 시작</span>' : ''}
+          </td>
+          <td>${chCount}</td>
+          <td>${row[2]}</td>
+          <td><button type="button" class="chk-btn ${done ? 'checked' : ''}" aria-label="완독 체크">${done ? '✓' : ''}</button></td>
+        `;
+        tr.querySelector(".chk-btn").addEventListener("click", () => toggleDayComplete(row));
+        tbody.appendChild(tr);
+      });
+
+      doneChapters = countedChapters.size;
+      const pct = ((doneDays / PLAN_ROWS.length) * 100).toFixed(1);
+      document.getElementById("summaryText").textContent = `완료: ${doneDays} / ${PLAN_ROWS.length}일 (${pct}%)`;
+      document.getElementById("chapterSummaryText").textContent = `${doneChapters.toLocaleString()} / 1,189장`;
+      document.getElementById("progressFill").style.width = `${pct}%`;
+    }
+
+    document.querySelectorAll("#monthTabs .month-tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#monthTabs .month-tab").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeMonth = btn.dataset.month;
+        render();
+      });
+    });
+
+    document.getElementById("btnJumpToday").addEventListener("click", () => {
+      const todayISO = fmtISO(new Date());
+      activeMonth = "ALL";
+      document.querySelectorAll("#monthTabs .month-tab").forEach(b => b.classList.toggle("active", b.dataset.month === "ALL"));
+      render();
+      const target = document.querySelector(`tr[data-iso="${todayISO}"]`) || document.querySelector("tbody tr");
+      if (target) target.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+
+    document.getElementById("btnPrint").addEventListener("click", () => {
+      activeMonth = "ALL";
+      document.querySelectorAll("#monthTabs .month-tab").forEach(b => b.classList.toggle("active", b.dataset.month === "ALL"));
+      render();
+      setTimeout(() => window.print(), 100);
+    });
+
+    document.getElementById("btnDownloadCsv").addEventListener("click", () => {
+      const lines = ["날짜,요일,읽을 범위,장수,절수,완독"];
+      PLAN_ROWS.forEach((row, idx) => {
+        const d = getDateForIndex(idx);
+        const chCount = row[1] - row[0] + 1;
+        const mark = isDayComplete(row) ? "■" : "□";
+        lines.push(`${fmtISO(d)},${WEEKDAYS[d.getDay()]},${row[3]},${chCount},${row[2]},${mark}`);
+      });
+      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "2027_성경통독표_8월말완독.csv";
+      a.click();
+    });
+
+    render();
+  </script>
+</body>
+</html>

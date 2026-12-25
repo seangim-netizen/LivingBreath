@@ -1676,8 +1676,7 @@ body.tts-active.range-badge-visible { --toast-lift: 112px; }
    🎯 구간 반복 듣기
    ========================================================================== */
 .btn-header-action.btn-range-action {
-  color: var(--accent-gold);
-  border-color: rgba(217, 119, 6, 0.45);
+  /* 상단바 타 버튼과 동일한 기본 형식 유지 */
 }
 
 /* 구간에 포함된 구절 표시 */
@@ -1963,9 +1962,7 @@ body.tts-active .range-repeat-badge {
 
 /* ── 통독계획 버튼 & 오늘의 통독 위젯 확장 ───────────────────── */
 .btn-plan-action {
-  border-color: var(--accent-green) !important;
-  color: var(--accent-green) !important;
-  font-weight: 700 !important;
+  /* 상단바 타 버튼과 동일한 기본 형식 유지 */
 }
 
 .widget-title-wrap {

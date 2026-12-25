@@ -404,6 +404,15 @@ function init() {
   if (state.planActiveDay === undefined) state.planActiveDay = {};
   if (state.planStartDates === undefined) state.planStartDates = {};
   loadCustomPlans();
+  try {
+    const qp = new URLSearchParams(window.location.search);
+    const qBook = qp.get("book");
+    const qCh = parseInt(qp.get("chapter") || "0", 10);
+    if (qBook && qCh > 0 && BIBLE_METADATA.some(b => b.name === qBook && qCh <= b.chapters)) {
+      state.currentBook = qBook;
+      state.currentChapter = qCh;
+    }
+  } catch (e) {}
   
   // 오늘의 통독 위젯 렌더링
   renderDailyPlanWidget();
@@ -3213,6 +3222,7 @@ function renderPlanSelection() {
       </div>
       <p class="plan-card-desc">${plan.desc}</p>
       <div class="plan-card-actions">
+        ${plan.id === "PLAN_2027_BALANCED" ? `<a href="plan2027.html" target="_blank" class="btn-plan-tool" style="text-decoration:none; display:inline-flex; align-items:center;">📋 별도 통독표</a>` : ""}
         <button type="button" class="btn-start-plan" data-id="${plan.id}">이 계획으로 시작</button>
       </div>
     `;

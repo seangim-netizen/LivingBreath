@@ -1,9 +1,9 @@
-const CACHE_NAME = 'bible-app-cache-v18-20261225-1';
+const CACHE_NAME = 'bible-app-cache-v19-20261225-2';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
-  './style.css?v=20261225_1',
-  './app.js?v=20261225_1',
+  './style.css?v=20261225_2',
+  './app.js?v=20261225_2',
   './manifest.json',
   './header_logo.png?v=2',
   './bible_db_66.js?v=20261106_1',
