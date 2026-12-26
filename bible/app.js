@@ -1100,6 +1100,46 @@ function toggleCurrentChapterRead() {
   // 오늘의 통독 위젯 및 계획 탭 연동 업데이트
   if (typeof renderDailyPlanWidget === "function") renderDailyPlanWidget();
   if (typeof renderReadingPlanTab === "function" && progressModal.classList.contains("active")) renderReadingPlanTab();
+
+  // 읽기 완료 체크 시 다음 장(또는 활성 통독계획의 다음 미완료 장) 처음으로 자동 이동
+  if (isNowRead) {
+    if (typeof stopTTS === "function") stopTTS();
+    selectedVerseNum = null;
+
+    let movedToPlanPassage = false;
+    if (state.activePlan && typeof getPlanById === "function") {
+      const plan = getPlanById(state.activePlan);
+      if (plan) {
+        const activeDay = state.planActiveDay[state.activePlan] || 1;
+        const planData = getPlanSchedule(plan);
+        const passages = planData[activeDay] || [];
+        const curIdx = passages.findIndex(p => p.book === book && p.chapter === chapter);
+        if (curIdx !== -1) {
+          const nextInPlan = passages.slice(curIdx + 1).find(p => !(readHistory[p.book] && readHistory[p.book].includes(p.chapter)))
+            || passages.find(p => !(readHistory[p.book] && readHistory[p.book].includes(p.chapter)));
+          if (nextInPlan) {
+            state.currentBook = nextInPlan.book;
+            state.currentChapter = nextInPlan.chapter;
+            saveSettings();
+            renderBible();
+            movedToPlanPassage = true;
+          }
+        }
+      }
+    }
+
+    if (!movedToPlanPassage) {
+      navigateChapter(1);
+    }
+
+    const appContentEl = document.querySelector(".app-content");
+    if (appContentEl) appContentEl.scrollTop = 0;
+    window.scrollTo(0, 0);
+    setTimeout(() => {
+      if (appContentEl) appContentEl.scrollTop = 0;
+      window.scrollTo(0, 0);
+    }, 30);
+  }
 }
 
 // 읽기 완료 버튼 디자인 상태 동기화
